@@ -1,42 +1,3 @@
-// Navigation désactivée temporairement : seule la page d'accueil est accessible.
-// import Link from "next/link";
-// import type { ComponentType } from "react";
-// import { ArrowRightIcon, BallIcon, MapIcon, PokedexIcon, StarIcon, TeamIcon } from "@/components/icons";
-// import { cardLink } from "@/components/ui";
-//
-// const features: { href: string; title: string; text: string; icon: ComponentType<{ size?: number }> }[] = [
-//   {
-//     href: "/pokedex",
-//     title: "Pokédex par région",
-//     text: "Tous les Pokédex, de Rouge/Bleu à Écarlate/Violet, avec les Pokémon disponibles dans chaque jeu.",
-//     icon: PokedexIcon,
-//   },
-//   {
-//     href: "/rencontres",
-//     title: "Où trouver un Pokémon",
-//     text: "Choisis un jeu et un lieu : zone, méthode, niveaux et taux de rencontre.",
-//     icon: MapIcon,
-//   },
-//   {
-//     href: "/captures",
-//     title: "Suivi des captures",
-//     text: "Coche tes captures jeu par jeu et suis ta progression vers le Pokédex complet.",
-//     icon: BallIcon,
-//   },
-//   {
-//     href: "/shiny",
-//     title: "Shasse aux shiny",
-//     text: "Compteur de rencontres par shasse et collection de tes shiny attrapés.",
-//     icon: StarIcon,
-//   },
-//   {
-//     href: "/equipe",
-//     title: "Composer une équipe",
-//     text: "Six Pokémon disponibles dans ton jeu, et leurs faiblesses et avantages de types d'un coup d'œil.",
-//     icon: TeamIcon,
-//   },
-// ];
-
 import Link from "next/link";
 import { CurrentGame } from "@/components/current-game";
 import { GameTimeline } from "@/components/game-timeline";
@@ -58,23 +19,6 @@ export default async function HomePage() {
       </section>
 
       <GameTimeline generations={generations} />
-
-      {/* <section className="grid gap-3 sm:grid-cols-2">
-        {features.map(({ href, title, text, icon: Icon }) => (
-          <Link key={href} href={href} className={`${cardLink} group flex gap-4 p-5`}>
-            <span className="grid size-11 shrink-0 place-items-center rounded-md bg-surface-2 text-ink-2">
-              <Icon size={20} />
-            </span>
-            <span className="min-w-0 flex-1 space-y-1">
-              <span className="flex items-center gap-2 font-semibold">
-                {title}
-                <ArrowRightIcon className="text-ink-3 transition-transform group-hover:translate-x-0.5" />
-              </span>
-              <span className="block t-small text-ink-2">{text}</span>
-            </span>
-          </Link>
-        ))}
-      </section> */}
     </div>
   );
 }

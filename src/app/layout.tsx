@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Manrope, Rubik, Space_Mono } from "next/font/google";
 import { GameStoreHydration } from "@/components/game-store-hydration";
-// Navigation désactivée temporairement : seule la page d'accueil est accessible.
-// import { MobileTabBar } from "@/components/mobile-tab-bar";
 import { SiteHeader } from "@/components/site-header";
 import { themeBootScript } from "@/lib/theme";
 import "./globals.css";
@@ -44,12 +42,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-full flex-col">
         <SiteHeader />
-        {/* Sur mobile, la barre d'onglets occupe le bas : on lui réserve la place. */}
         <main className="mx-auto w-full max-w-6xl flex-1 px-5 pt-8 pb-28 sm:px-10 sm:pt-12 md:pb-16">{children}</main>
         <footer className="hidden border-t border-line py-4 text-center t-small text-ink-3 md:block">
           Données : PokeAPI · Pokémon est une marque de Nintendo / Creatures / Game Freak
         </footer>
-        {/* <MobileTabBar /> */}
         <GameStoreHydration />
       </body>
     </html>

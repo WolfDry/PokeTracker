@@ -1,13 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
-// Navigation désactivée temporairement : seule la page d'accueil est accessible.
-// import { SearchIcon } from "@/components/icons";
-// import { NavLinks, NavLinksFallback } from "@/components/nav-links";
-// import { SearchForm } from "@/components/search-form";
 import { PokemonSearch } from "@/components/pokemon-search";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SignOutButton } from "@/components/user-menu";
-// import { UserMenu, UserMenuFallback } from "@/components/user-menu";
 
 /** Bouton rond sur la coque. */
 const iconButton = "grid size-11 shrink-0 place-items-center rounded-full bg-on-shell/15 text-on-shell transition-colors hover:bg-on-shell/25";
@@ -28,20 +23,7 @@ export function SiteHeader() {
               PokeTracker
             </span>
           </Link>
-          {/* Navigation dans l'en-tête dès la tablette ; barre d'onglets en bas en dessous. */}
-          {/* <div className="hidden md:block">
-            <Suspense fallback={<NavLinksFallback />}>
-              <NavLinks />
-            </Suspense>
-          </div> */}
           <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
-            {/* Champ complet seulement quand la navigation laisse la place ; il rétrécit si besoin. */}
-            {/* <div className="hidden min-w-0 xl:block">
-              <SearchForm />
-            </div>
-            <Link href="/recherche" aria-label="Rechercher" title="Rechercher" className={`${iconButton} xl:hidden`}>
-              <SearchIcon />
-            </Link> */}
             <PokemonSearch className={iconButton} />
             <ThemeToggle className={iconButton} />
             {/* La session se lit à la requête : le reste de l'en-tête reste dans la coquille statique.
@@ -49,9 +31,6 @@ export function SiteHeader() {
             <Suspense fallback={<span aria-hidden className="block size-11 shrink-0" />}>
               <SignOutButton className={iconButton} />
             </Suspense>
-            {/* <Suspense fallback={<UserMenuFallback />}>
-              <UserMenu />
-            </Suspense> */}
           </div>
         </div>
       </header>
