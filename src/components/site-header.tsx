@@ -4,6 +4,7 @@ import { Suspense } from "react";
 // import { SearchIcon } from "@/components/icons";
 // import { NavLinks, NavLinksFallback } from "@/components/nav-links";
 // import { SearchForm } from "@/components/search-form";
+import { PokemonSearch } from "@/components/pokemon-search";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SignOutButton } from "@/components/user-menu";
 // import { UserMenu, UserMenuFallback } from "@/components/user-menu";
@@ -41,6 +42,7 @@ export function SiteHeader() {
             <Link href="/recherche" aria-label="Rechercher" title="Rechercher" className={`${iconButton} xl:hidden`}>
               <SearchIcon />
             </Link> */}
+            <PokemonSearch className={iconButton} />
             <ThemeToggle className={iconButton} />
             {/* La session se lit à la requête : le reste de l'en-tête reste dans la coquille statique.
                 Place réservée pendant la lecture pour que le bouton de thème ne bouge pas. */}
