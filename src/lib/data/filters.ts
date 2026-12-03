@@ -40,6 +40,11 @@ export function isDlcVersion(slug: string) {
   return slug in DLC_BASE_VERSION;
 }
 
+/** Living dex d'une version dans son hub ; une « version » DLC renvoie à son jeu de base. */
+export function livingDexHref(versionSlug: string) {
+  return `/jeu/${DLC_BASE_VERSION[versionSlug] ?? versionSlug}/captures`;
+}
+
 /** Slugs des versions DLC d'un jeu de base (« sword » → Isolarmure et Couronneige côté Épée). */
 export function dlcVersionSlugs(baseSlug: string) {
   return Object.entries(DLC_BASE_VERSION)

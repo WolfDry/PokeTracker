@@ -1,8 +1,7 @@
 "use client";
 
-import type { ChecklistEntry } from "@/components/capture-checklist";
 import { ChevronLeftIcon, ChevronRightIcon, StarIcon } from "@/components/icons";
-import { BOX_SIZE, pickLabel, roundButton, type Wording } from "@/components/living-dex-shared";
+import { BOX_SIZE, type ChecklistEntry, pickLabel, roundButton, type Wording } from "@/components/living-dex-shared";
 import type { FormsProgress } from "@/components/living-dex";
 import { DexSprite, FormsBadge } from "@/components/living-dex-sprite";
 import { dexNumber } from "@/components/ui";

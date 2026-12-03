@@ -153,7 +153,9 @@ L'app s'organise autour du jeu choisi sur l'accueil : `/jeu/[slug]` donne un ré
 - Formes : shasses et shinies enregistrent la forme (`pokemonId`) ; les sélecteurs de Pokémon proposent les formes jouables (hors Méga / Gigamax)
 - Équipes (`/jeu/[slug]/equipe`, `/nouvelle`, `/[id]`) : plusieurs équipes nommées par jeu, builder de la page Équipe réutilisé, sauvegarde explicite (jamais automatique), modifications en cours conservées dans l'URL, copie et suppression ; le lien copié ouvre une nouvelle équipe préremplie
 - Shasses dans le jeu : `/jeu/[slug]/shiny/nouvelle?espece=&forme=` (jeu fixé ; choix du jeu au National) et `/jeu/[slug]/shiny/shasse/[id]` (redirige vers le jeu de la shasse) ; création → la shasse, clôture et suppression → shiny dex du jeu. Liens centralisés dans `huntHref` / `newHuntHref` (`src/lib/shiny.ts`) ; la fiche Pokémon lance la shasse dans le jeu en cours
-- Les anciennes routes (`/captures`, `/shiny`, `/equipe`) restent en place, navigation masquée, en attendant leur suppression. Encore liées depuis l'app : `/shiny/ajouter` (fiche Pokémon) et `/shiny`, `/shiny/galerie` (page Compte)
+- Ajout d'un shiny sans shasse : `/jeu/[slug]/shiny/ajouter?espece=` (jeu fixé ; choix au National), ouvert depuis le shiny dex ou la fiche Pokémon (jeu en cours) ; retour au shiny dex du jeu du shiny. Shasses en pause listées dans le shiny dex (Reprendre / Supprimer). Suppression d'un shiny précis depuis la fiche Pokémon
+- `/compte` (pseudo, déconnexion) : bouton dans la coque de l'en-tête
+- Anciennes routes supprimées (`/captures`, `/shiny`, `/equipe`, `/pokedex`, `/recherche`, `/jeux`) : 404, sans redirection. Restent hors hub : fiche Pokémon, `/rencontres` et `/lieux`
 - ✔ À vérifier connecté : coches living dex / shiny dex, mode spoiler, shasse d'une forme régionale, cycle de vie d'une équipe (création, sauvegarde, rechargement avec modifications, copie, suppression)
 
 ## 4. Plus tard (hors v1)

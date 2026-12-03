@@ -8,14 +8,15 @@ import { SpeciesCaptureChips } from "@/components/species-capture-chips";
 import { SpeciesCaptureTable } from "@/components/species-capture-table";
 import { SpeciesFamily } from "@/components/species-family";
 import { StatusBadge } from "@/components/status-badge";
-import { card, dexNumber, ghostButton, secondaryButton, smallButton, textLink } from "@/components/ui";
+import { ConfirmButton } from "@/components/confirm-button";
+import { card, dangerButton, dexNumber, ghostButton, secondaryButton, smallButton, textLink } from "@/components/ui";
 import { getSpeciesCaptures, getSpeciesFormCaptures } from "@/lib/data/captures";
 import { getCapturableForms, getVersionFormOrders } from "@/lib/data/forms";
-import { isDlcVersion } from "@/lib/data/filters";
-import { getPokedexHrefs } from "@/lib/data/pokedex-pages";
+import { isDlcVersion, livingDexHref } from "@/lib/data/filters";
 import { getShinies, getSpeciesHunts } from "@/lib/data/shiny";
-import { NewHuntLink } from "@/components/new-hunt-link";
+import { AddShinyLink, NewHuntLink } from "@/components/new-hunt-link";
 import { huntHref } from "@/lib/shiny";
+import { deleteShinyAction } from "@/lib/shiny-actions";
 import { getEvolutionFamily, getSpeciesById, getSpeciesEncounters } from "@/lib/data/species";
 import { getCurrentUser } from "@/lib/session";
 
@@ -115,6 +116,15 @@ async function MyShinies({ speciesId }: { speciesId: number }) {
                 {shiny.encounters !== null && ` après ${numberFr.format(shiny.encounters)} rencontres`}
                 {shiny.nickname && <span className="text-ink-2"> — « {shiny.nickname} »</span>}
               </span>
+              {/* Supprimer un shiny précis ; décocher l'espèce dans le shiny dex retire tous ceux du jeu. */}
+              <form action={deleteShinyAction.bind(null, shiny.id)} className="ml-auto">
+                <ConfirmButton
+                  message={`Supprimer ce shiny (${shiny.version.nameFr})${shiny.huntId ? " et la shasse dont il est issu" : ""} ?`}
+                  className={`${dangerButton} ${smallButton} border-0 px-2`}
+                >
+                  Supprimer
+                </ConfirmButton>
+              </form>
             </li>
           ))}
         </ul>
@@ -123,9 +133,9 @@ async function MyShinies({ speciesId }: { speciesId: number }) {
         <NewHuntLink speciesId={speciesId} className={`${secondaryButton} ${smallButton}`}>
           Lancer une shasse shiny
         </NewHuntLink>
-        <Link href={`/shiny/ajouter?espece=${speciesId}`} className={`${ghostButton} ${smallButton}`}>
+        <AddShinyLink speciesId={speciesId} className={`${ghostButton} ${smallButton}`}>
           Ajouter un shiny
-        </Link>
+        </AddShinyLink>
       </div>
     </section>
   );
@@ -136,12 +146,7 @@ export default async function SpeciesPage({ params }: PageProps<"/pokemon/[id]">
   const speciesId = parseId(id);
   if (!speciesId) notFound();
 
-  const [species, family, encounters, pokedexHrefs] = await Promise.all([
-    getSpeciesById(speciesId),
-    getEvolutionFamily(speciesId),
-    getSpeciesEncounters(speciesId),
-    getPokedexHrefs(),
-  ]);
+  const [species, family, encounters] = await Promise.all([getSpeciesById(speciesId), getEvolutionFamily(speciesId), getSpeciesEncounters(speciesId)]);
   if (!species || !family) notFound();
 
   // Jeux où l'espèce se rencontre sans figurer dans leur Pokédex régional (Celebi dans Rubis via le disque bonus
@@ -213,7 +218,7 @@ export default async function SpeciesPage({ params }: PageProps<"/pokemon/[id]">
                       {pokedex.versions.map((version, index) => (
                         <span key={version.id}>
                           {index > 0 && ", "}
-                          <Link href={pokedexHrefs[version.slug] ?? "/pokedex"} className={textLink}>
+                          <Link href={livingDexHref(version.slug)} className={textLink}>
                             {version.nameFr}
                           </Link>
                         </span>
@@ -238,7 +243,7 @@ export default async function SpeciesPage({ params }: PageProps<"/pokemon/[id]">
             {encounters.map((entry) => (
               <div key={entry.version.id} className={`${card} space-y-2 p-4`}>
                 <h3 className="font-semibold">
-                  <Link href={pokedexHrefs[entry.version.slug] ?? "/pokedex"} className="hover:underline">
+                  <Link href={livingDexHref(entry.version.slug)} className="hover:underline">
                     {entry.version.nameFr}
                   </Link>
                 </h3>

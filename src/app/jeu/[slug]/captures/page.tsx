@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import type { ChecklistEntry } from "@/components/capture-checklist";
+import type { ChecklistEntry } from "@/components/living-dex-shared";
 import { LivingDex } from "@/components/living-dex";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { getCapturedForms, getCapturedSpeciesIds, getNationalCaptures, getNationalFormCaptures } from "@/lib/data/captures";

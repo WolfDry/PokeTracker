@@ -166,21 +166,21 @@ export async function completeHuntAction(_prev: ShinyFormState, formData: FormDa
 /** Met une shasse en pause (elle reste listée, reprenable). */
 export async function pauseHuntAction(huntId: string): Promise<void> {
   const user = await getCurrentUser();
-  if (!user) redirect("/connexion?next=%2Fshiny");
+  if (!user) redirect("/connexion");
   await setHuntStatus(user.id, huntId, "ABANDONED");
   refresh();
 }
 
 export async function resumeHuntAction(huntId: string): Promise<void> {
   const user = await getCurrentUser();
-  if (!user) redirect("/connexion?next=%2Fshiny");
+  if (!user) redirect("/connexion");
   await setHuntStatus(user.id, huntId, "ACTIVE");
   refresh();
 }
 
 export async function deleteHuntAction(huntId: string): Promise<void> {
   const user = await getCurrentUser();
-  if (!user) redirect("/connexion?next=%2Fshiny");
+  if (!user) redirect("/connexion");
   const deleted = await deleteHunt(user.id, huntId);
   redirect(deleted ? `/jeu/${deleted.versionSlug}/shiny` : "/");
 }
@@ -194,16 +194,18 @@ export async function addShinyAction(_prev: ShinyFormState, formData: FormData):
   const parsed = shinySchema.safeParse(Object.fromEntries(fields.map((f) => [f, formData.get(f)])));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values: values(formData, fields) };
 
+  let shiny: { version: { slug: string } };
   try {
     if (!(await isValidForm(parsed.data.speciesId, parsed.data.pokemonId))) {
       return { fieldErrors: { speciesId: UNKNOWN_FORM }, values: values(formData, fields) };
     }
-    await createShiny(user.id, parsed.data);
+    shiny = await createShiny(user.id, parsed.data);
   } catch (error) {
     console.error("[shiny]", error);
     return { error: isForeignKeyError(error) ? "Pokémon ou jeu inconnu." : FAILED, values: values(formData, fields) };
   }
-  redirect("/shiny/galerie");
+  // Retour au shiny dex du jeu du shiny, où l'espèce est désormais cochée.
+  redirect(`/jeu/${shiny.version.slug}/shiny`);
 }
 
 /** Coche / décoche une espèce dans le shiny dex d'un jeu. L'UI est optimiste : le résultat sert à annuler en cas d'échec. */
@@ -226,7 +228,7 @@ export async function toggleShinyAction(versionId: number, speciesId: number, ob
 
 export async function deleteShinyAction(shinyId: string): Promise<void> {
   const user = await getCurrentUser();
-  if (!user) redirect("/connexion?next=%2Fshiny%2Fgalerie");
+  if (!user) redirect("/connexion");
   await deleteShiny(user.id, shinyId);
   refresh();
 }

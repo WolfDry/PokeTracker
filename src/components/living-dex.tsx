@@ -1,12 +1,11 @@
 "use client";
 
 import { type ComponentType, useMemo, useState } from "react";
-import type { ChecklistEntry } from "@/components/capture-checklist";
 import { BoxesIcon, CheckIcon, EyeIcon, EyeOffIcon, MosaicIcon, RouteIcon, SearchIcon, StarIcon } from "@/components/icons";
 import { LivingDexBoxes } from "@/components/living-dex-boxes";
 import { LivingDexPanel } from "@/components/living-dex-panel";
 import { LivingDexRoute } from "@/components/living-dex-route";
-import { BOX_SIZE, pickLabel, type RouteLocation, WORDING, type Wording } from "@/components/living-dex-shared";
+import { BOX_SIZE, type ChecklistEntry, pickLabel, type RouteLocation, WORDING, type Wording } from "@/components/living-dex-shared";
 import { DexSprite, FormsBadge } from "@/components/living-dex-sprite";
 import { chip, chipCount, dexNumber } from "@/components/ui";
 import { useCaptures, useFormCaptures } from "@/components/use-captures";

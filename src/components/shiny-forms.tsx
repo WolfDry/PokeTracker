@@ -125,21 +125,26 @@ export function NewHuntForm({ games, initial, fixedVersionId }: { games: GameOpt
   );
 }
 
-export function AddShinyForm({ games, initial }: { games: GameOption[]; initial?: ShinyFormInitial }) {
+/** `fixedVersionId` : shiny ajouté depuis l'onglet d'un jeu, le jeu n'est pas à choisir. */
+export function AddShinyForm({ games, initial, fixedVersionId }: { games: GameOption[]; initial?: ShinyFormInitial; fixedVersionId?: number }) {
   const [state, action, pending] = useActionState(addShinyAction, initialState);
   const versionId = state.values?.versionId ? Number(state.values.versionId) : initial?.versionId;
   return (
     <form action={action} className="space-y-5" noValidate>
       {state.error && <FormError>{state.error}</FormError>}
       <SpeciesPicker label="Pokémon" initial={initial?.species} error={state.fieldErrors?.speciesId} autoFocus={!initial?.species} />
-      <GameSelect games={games} defaultValue={versionId} error={state.fieldErrors?.versionId} />
+      {fixedVersionId ? (
+        <input type="hidden" name="versionId" value={fixedVersionId} />
+      ) : (
+        <GameSelect games={games} defaultValue={versionId} error={state.fieldErrors?.versionId} />
+      )}
       <MethodField defaultValue={state.values?.method} error={state.fieldErrors?.method} />
       <Field name="encounters" label="Nombre de rencontres (facultatif)" error={state.fieldErrors?.encounters}>
         {(props) => <input {...props} type="number" inputMode="numeric" min={0} step={1} defaultValue={state.values?.encounters} />}
       </Field>
       <ShinyDetailsFields state={state} />
       <button type="submit" disabled={pending} className={submitClass}>
-        {pending ? "Ajout…" : "Ajouter à la galerie"}
+        {pending ? "Ajout…" : "Ajouter le shiny"}
       </button>
     </form>
   );

@@ -1,5 +1,11 @@
 // Commun aux vues du living dex (mosaïque, boîtes, itinéraire) et à son panneau de détail.
 
+import type { SpeciesLocation } from "@/lib/data/encounters";
+import type { PokedexGridEntry } from "@/lib/data/pokedex";
+
+/** Espèce du Pokédex affiché, avec ses lieux de rencontre dans le jeu. */
+export type ChecklistEntry = PokedexGridEntry & { locations: SpeciesLocation[] };
+
 /** Lieu du jeu dans l'ordre de progression, avec sa région : un arrêt possible de l'itinéraire. */
 export type RouteLocation = { id: number; region: string };
 

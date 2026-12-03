@@ -2,8 +2,7 @@ import "server-only";
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { ChecklistEntry } from "@/components/capture-checklist";
-import type { RouteLocation } from "@/components/living-dex-shared";
+import type { ChecklistEntry, RouteLocation } from "@/components/living-dex-shared";
 import { chip } from "@/components/ui";
 import { getVersionLocations, getVersionSpeciesLocations, type SpeciesLocation } from "@/lib/data/encounters";
 import { getVersionBySlug } from "@/lib/data/games";

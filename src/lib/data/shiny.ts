@@ -130,9 +130,9 @@ export async function getShinySpeciesIds(userId: string, versionId: number | nul
   return rows.map((row) => row.speciesId);
 }
 
-/** Shasses en cours dans un jeu, les plus récemment touchées en premier. */
-export async function getGameHunts(userId: string, versionId: number): Promise<Hunt[]> {
-  const rows = await prisma.shinyHunt.findMany({ where: { userId, versionId, status: "ACTIVE" }, orderBy: { updatedAt: "desc" }, select: huntSelect });
+/** Shasses d'un jeu (en cours par défaut), les plus récemment touchées en premier. */
+export async function getGameHunts(userId: string, versionId: number, status: HuntStatus = "ACTIVE"): Promise<Hunt[]> {
+  const rows = await prisma.shinyHunt.findMany({ where: { userId, versionId, status }, orderBy: { updatedAt: "desc" }, select: huntSelect });
   return rows.map((row) => ({ ...row, species: toSpecies(row.species, row.pokemon) }));
 }
 
@@ -220,7 +220,7 @@ export async function setHuntStatus(userId: string, huntId: string, status: "ACT
 }
 
 /**
- * Clôture une shasse : elle devient un shiny de la galerie, avec son compteur comme nombre de rencontres.
+ * Clôture une shasse : elle devient un shiny, avec son compteur comme nombre de rencontres.
  * `count` est la valeur affichée au moment de la clôture (elle peut ne pas être encore sauvegardée).
  */
 export async function completeHunt(
@@ -256,10 +256,10 @@ export async function createShiny(
   userId: string,
   data: { speciesId: number; pokemonId: number | null; versionId: number; encounters: number | null; method: string | null; nickname: string | null; note: string | null; caughtAt: Date },
 ) {
-  return prisma.shinyCapture.create({ data: { userId, ...data }, select: { id: true } });
+  return prisma.shinyCapture.create({ data: { userId, ...data }, select: { id: true, version: { select: { slug: true } } } });
 }
 
-/** Supprime un shiny de la galerie ; la shasse dont il est issu disparaît avec lui. */
+/** Supprime un shiny ; la shasse dont il est issu disparaît avec lui. */
 export async function deleteShiny(userId: string, shinyId: string) {
   return prisma.$transaction(async (tx) => {
     const shiny = await tx.shinyCapture.findFirst({ where: { id: shinyId, userId }, select: { id: true, huntId: true } });

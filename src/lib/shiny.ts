@@ -11,6 +11,11 @@ export function newHuntHref(gameSlug: string, preset?: { speciesId: number; poke
   return `/jeu/${gameSlug}/shiny/nouvelle${query}`;
 }
 
+/** Formulaire « Ajouter un shiny » (obtenu sans shasse) d'un jeu, ou du National avec choix du jeu. */
+export function addShinyHref(gameSlug: string, preset?: { speciesId: number }) {
+  return `/jeu/${gameSlug}/shiny/ajouter${preset ? `?espece=${preset.speciesId}` : ""}`;
+}
+
 /** Suggestions pour le champ « Méthode » (texte libre). */
 export const HUNT_METHODS = [
   "Full odds",

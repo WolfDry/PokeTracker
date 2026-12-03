@@ -160,6 +160,13 @@ export const ArrowRightIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const UserIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="10" cy="7" r="3.5" />
+    <path d="M3.5 17a6.5 6.5 0 0 1 13 0" />
+  </Icon>
+);
+
 /** Carnet : onglet Pokédex. */
 export const PokedexIcon = (p: IconProps) => (
   <Icon size={20} viewBox="0 0 24 24" {...p}>

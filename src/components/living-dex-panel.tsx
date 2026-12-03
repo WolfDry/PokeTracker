@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
-import type { ChecklistEntry } from "@/components/capture-checklist";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "@/components/icons";
-import { BOX_SIZE, formatLevel, roundButton, type Wording } from "@/components/living-dex-shared";
+import { BOX_SIZE, type ChecklistEntry, formatLevel, roundButton, type Wording } from "@/components/living-dex-shared";
 import { DexSprite } from "@/components/living-dex-sprite";
 import { PokemonSprite } from "@/components/pokemon-sprite";
 import { TypeBadge } from "@/components/type-badge";

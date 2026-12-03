@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { ChecklistEntry } from "@/components/capture-checklist";
 import { CheckIcon } from "@/components/icons";
-import { formatLevel, pickLabel, type RouteLocation, toggleLabel, type Wording } from "@/components/living-dex-shared";
+import { type ChecklistEntry, formatLevel, pickLabel, type RouteLocation, toggleLabel, type Wording } from "@/components/living-dex-shared";
 import { PokemonSprite } from "@/components/pokemon-sprite";
 import { spriteBox } from "@/components/ui";
 import type { SpeciesLocation } from "@/lib/data/encounters";

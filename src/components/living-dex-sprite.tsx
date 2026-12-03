@@ -1,6 +1,6 @@
 "use client";
 
-import type { ChecklistEntry } from "@/components/capture-checklist";
+import type { ChecklistEntry } from "@/components/living-dex-shared";
 import { PokemonSprite } from "@/components/pokemon-sprite";
 import { SpoilerSprite } from "@/components/spoiler-sprite";
 

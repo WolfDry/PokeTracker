@@ -75,42 +75,44 @@ curl -X POST http://localhost:3000/api/revalidate
 
 L'app utilise les Cache Components de Next (`cacheComponents: true`). Les données de
 référence sont mises en cache 30 jours (`cacheLife("max")`, tag `reference`) ; les pages
-`/pokedex`, `/pokedex/[pokedex]`, `/rencontres` et `/rencontres/[version]` sont pré-rendues au build. Après un
+`/rencontres` et `/rencontres/[version]` sont pré-rendues au build. Après un
 `npm run import:data`, appeler `POST /api/revalidate` (voir ci-dessus) pour rafraîchir le cache ;
 en dev, le cache `use cache` survit aux modifications de la base, la route est donc utile aussi.
 
 La session utilisateur se lit à la requête (`src/lib/session.ts`) : tout composant qui l'utilise
-est rendu dans un `<Suspense>` (menu de l'en-tête, pages protégées) pour que le reste de la page
+est rendu dans un `<Suspense>` (boutons de l'en-tête, pages protégées) pour que le reste de la page
 reste dans la coquille statique. Les données propres à un utilisateur ne passent jamais par `use cache`.
 
-## Pokédex
+## Hub par jeu
 
-`/pokedex` liste un Pokédex par région : les Pokédex principaux de PokeAPI reliés par un même groupe
-de versions sont regroupés en une page (`src/lib/data/pokedex-pages.ts` : Galar + Isolarmure +
-Couronneige, Alola + ses îles…), le premier étant le principal. `/pokedex/[pokedex]?jeu=…&dex=…`
-affiche un Pokédex pour un jeu donné (les captures restent par jeu) ; les anciennes adresses
-`/jeux/…` redirigent. Les Pokémon obtenables dans un jeu hors de son Pokédex régional (Deoxys dans
+L'accueil fait choisir un jeu (ou le National) ; tout se passe ensuite dans `/jeu/[slug]` : un résumé,
+puis les onglets Living dex (`/captures`), Shiny dex (`/shiny`) et Équipe (`/equipe`, caché au National).
+Les Pokédex principaux de PokeAPI reliés par un même groupe de versions sont regroupés
+(`src/lib/data/pokedex-pages.ts` : Galar + Isolarmure + Couronneige, Alola + ses îles…) et proposés en
+puces `?dex=…`. Les Pokémon obtenables dans un jeu hors de son Pokédex régional (Deoxys dans
 Rouge Feu…) n'existent pas chez PokeAPI : ils viennent d'une liste tenue à la main dans
 `src/lib/data/pokedex-extras.ts`, à compléter jeu par jeu.
 
 ## Authentification
 
 Better Auth (e-mail + mot de passe), formulaires en Server Actions (`src/lib/auth-actions.ts`),
-cookies posés par le plugin `nextCookies`. Routes : `/inscription`, `/connexion` (`?next=` pour
-revenir sur la page demandée), `/compte` (pseudo, déconnexion), pages protégées via `requireUser()`.
+cookies posés par le plugin `nextCookies`. Connexion obligatoire (`src/proxy.ts`). Routes : `/inscription`,
+`/connexion` (`?next=` pour revenir sur la page demandée), `/compte` (pseudo, déconnexion, bouton dans
+l'en-tête), pages protégées via `requireUser()`.
 
 ## Suivi des captures
 
-Case « attrapé » par jeu sur le Pokédex (`/pokedex/[pokedex]?jeu=…`), la fiche Pokémon et la liste des manquants
-(`/captures/[jeu]`, avec où les trouver) ; `/captures` résume l'avancement de chaque Pokédex.
-Server Action `toggleCaptureAction` + UI optimiste (`src/components/use-captures.ts`). Les « versions »
-DLC de PokeAPI (Isolarmure, Couronneige…) sont rattachées à leur jeu de base (`DLC_BASE_VERSION`).
+Case « attrapé » par jeu dans le living dex (`/jeu/[slug]/captures`, vues Mosaïque, Boîtes et Itinéraire)
+et sur la fiche Pokémon. Server Action `toggleCaptureAction` + UI optimiste (`src/components/use-captures.ts`).
+Les « versions » DLC de PokeAPI (Isolarmure, Couronneige…) sont rattachées à leur jeu de base (`DLC_BASE_VERSION`).
 
 ## Shasses shiny
 
-`/shiny` liste les shasses en cours par jeu ; `/shiny/shasse/[id]` est le compteur (−1 / +1, saisie directe,
-clavier), « Shiny trouvé ! » clôture la shasse en `ShinyCapture` ; `/shiny/galerie` et `/shiny/ajouter` pour
-les shinies. Le compteur est sauvegardé en valeur absolue après un court délai (`setHuntCountAction`,
+Le shiny dex (`/jeu/[slug]/shiny`) liste les shasses en cours et en pause, puis le Pokédex en chromatique.
+`/jeu/[slug]/shiny/shasse/[id]` est le compteur (−1 / +1, saisie directe, clavier), « Shiny trouvé ! »
+clôture la shasse en `ShinyCapture` ; `/jeu/[slug]/shiny/nouvelle` lance une shasse et
+`/jeu/[slug]/shiny/ajouter` enregistre un shiny obtenu sans shasse. Un shiny précis se supprime depuis la
+fiche Pokémon. Le compteur est sauvegardé en valeur absolue après un court délai (`setHuntCountAction`,
 `src/components/use-hunt-counter.ts`) et, si l'onglet passe en arrière-plan avant, via un beacon vers
 `POST /api/shiny/count`. Les données sont dans `src/lib/data/shiny.ts` (sans cache).
 
@@ -121,7 +123,7 @@ prévu est Vercel avec une base Neon.
 
 1. **Base de production** : un projet (ou une branche) Neon dédié, distinct de celui du dev.
    Récupérer l'URL *pooled* (hôte `-pooler`) et l'URL *directe*.
-2. **Migrer et remplir la base avant le premier build** : `next build` pré-rend les Pokédex à partir
+2. **Migrer et remplir la base avant le premier build** : `next build` pré-rend des pages à partir
    de la base, elle doit donc déjà contenir les données. Depuis ton poste, avec les URLs de prod :
 
    ```bash
@@ -178,7 +180,7 @@ src/lib/prisma.ts      # client Prisma (singleton)
 src/lib/auth.ts        # Better Auth côté serveur
 src/lib/auth-actions.ts# Server Actions : inscription, connexion, déconnexion, pseudo
 src/lib/capture-actions.ts # Server Action : cocher / décocher une capture
-src/lib/shiny-actions.ts # Server Actions : shasses, compteur, galerie
+src/lib/shiny-actions.ts # Server Actions : shasses, compteur, shinies
 src/lib/session.ts     # utilisateur courant (`getCurrentUser`, `requireUser`)
 src/generated/prisma   # client Prisma généré (ignoré par git)
 scripts/import/        # ETL : CSV PokeAPI → base + sprites
