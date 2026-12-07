@@ -2,13 +2,13 @@
 
 import { cacheLife, cacheTag } from "next/cache";
 import type { CoverageStatus } from "@/generated/prisma/enums";
-import { DLC_BASE_VERSION, isDlcVersion, isHiddenVersion } from "@/lib/data/filters";
+import { isDlcVersion, isHiddenVersion } from "@/lib/data/filters";
 import { prisma } from "@/lib/prisma";
 
-// Une « page Pokédex » (/pokedex/kanto) regroupe les Pokédex principaux qui partagent
+// Une « page Pokédex » regroupe les Pokédex principaux qui partagent
 // les mêmes jeux : Galar + Isolarmure + Couronneige, Alola + ses quatre îles, Kalos et
 // ses trois volets… Le premier Pokédex (id le plus petit) est le principal : c'est lui
-// qui donne le titre, le nombre d'entrées et l'avancement affiché dans la liste.
+// qui donne le titre et le nombre d'entrées. Sert aux puces `?dex=` des jeux et à l'équipe.
 
 /** Slug d'URL par Pokédex principal ; à défaut, le slug PokeAPI (« original-johto ») est utilisé. */
 const PAGE_SLUGS: Record<string, string> = {
@@ -241,45 +241,4 @@ export async function getPokedexPages(): Promise<PokedexPage[]> {
     )
     .filter((v) => !isHiddenVersion(v.slug) && !isDlcVersion(v.slug) && v.slug !== "champions");
   return [national, ...regional];
-}
-
-export async function getPokedexPage(slug: string): Promise<PokedexPage | null> {
-  cacheLife("max");
-  cacheTag("reference");
-  const pages = await getPokedexPages();
-  return pages.find((p) => p.slug === slug) ?? null;
-}
-
-export async function getPokedexPageSlugs(): Promise<string[]> {
-  cacheLife("max");
-  cacheTag("reference");
-  return (await getPokedexPages()).map((p) => p.slug);
-}
-
-/** Lien vers la page Pokédex d'un jeu, par slug de version : « /pokedex/kanto?jeu=red ». */
-export async function getPokedexHrefs(): Promise<Record<string, string>> {
-  cacheLife("max");
-  cacheTag("reference");
-
-  const pages = await getPokedexPages();
-  const hrefs: Record<string, string> = {};
-  for (const page of pages) {
-    for (const game of page.games) hrefs[game.slug] = `/pokedex/${page.slug}?jeu=${game.slug}`;
-  }
-  // Les « versions » DLC suivent leur jeu de base ; Colosseum / XD n'ont que le national.
-  const versions = await prisma.version.findMany({ select: { slug: true } });
-  for (const { slug } of versions) hrefs[slug] ??= hrefs[DLC_BASE_VERSION[slug]] ?? "/pokedex/national";
-  return hrefs;
-}
-
-/** Espèces d'un Pokédex, dans l'ordre du Pokédex. */
-export async function getPokedexSpeciesIds(pokedexId: number): Promise<number[]> {
-  cacheLife("max");
-  cacheTag("reference");
-  const entries = await prisma.pokedexEntry.findMany({
-    where: { pokedexId },
-    orderBy: { number: "asc" },
-    select: { speciesId: true },
-  });
-  return entries.map((e) => e.speciesId);
 }

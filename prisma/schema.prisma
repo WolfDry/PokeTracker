@@ -80,8 +80,10 @@ model Version {
   encounters    Encounter[]
   areaRates     LocationAreaEncounterRate[]
   captures      Capture[]
+  formCaptures  FormCapture[]
   shinyHunts    ShinyHunt[]
   shinyCaptures ShinyCapture[]
+  teams         Team[]
 }
 
 enum CoverageStatus {
@@ -157,6 +159,8 @@ model Type {
   pastSecond  PokemonPastType[] @relation("PastType2")
   moves       Move[]            @relation("MoveType")
   pastMoves   MovePastValue[]   @relation("MovePastType")
+  cosmetic1   CosmeticForm[]    @relation("CosmeticFormType1")
+  cosmetic2   CosmeticForm[]    @relation("CosmeticFormType2")
 }
 
 /// Table des types d'une génération : multiplicateur d'une attaque d'un type sur un Pokémon d'un
@@ -200,6 +204,7 @@ model Species {
   pokemons       Pokemon[]
   pokedexEntries PokedexEntry[]
   captures       Capture[]
+  formCaptures   FormCapture[]
   shinyHunts     ShinyHunt[]
   shinyCaptures  ShinyCapture[]
 
@@ -250,14 +255,43 @@ model Pokemon {
   specialDefense           Int?
   speed                    Int?
 
-  species    Species           @relation(fields: [speciesId], references: [id])
-  type1      Type              @relation("PokemonType1", fields: [type1Id], references: [id])
-  type2      Type?             @relation("PokemonType2", fields: [type2Id], references: [id])
-  encounters Encounter[]
-  pastTypes  PokemonPastType[]
-  moves      PokemonMove[]
+  species       Species           @relation(fields: [speciesId], references: [id])
+  type1         Type              @relation("PokemonType1", fields: [type1Id], references: [id])
+  type2         Type?             @relation("PokemonType2", fields: [type2Id], references: [id])
+  encounters    Encounter[]
+  pastTypes     PokemonPastType[]
+  moves         PokemonMove[]
+  shinyHunts    ShinyHunt[]
+  shinyCaptures ShinyCapture[]
+  cosmeticForms CosmeticForm[]
 
   @@index([speciesId])
+}
+
+/// Variante d'apparence d'une forme, sans stats propres (motifs de Prismillon, Zarbi B, Arceus Feu…) :
+/// les `pokemon_forms` non par défaut de PokeAPI. Les types ne sont renseignés que s'ils diffèrent (Arceus, Silvallié).
+model CosmeticForm {
+  /// Id de forme PokeAPI (espace distinct des ids de `Pokemon`).
+  id           Int     @id
+  pokemonId    Int
+  /// « vivillon-icy-snow » ; nom du fichier de l'image dans public/sprites/pokemon/forms.
+  slug         String  @unique
+  /// Nom complet (« Prismillon Blizzard »).
+  nameFr       String?
+  /// Nom de la variante (« Motif Blizzard »).
+  formNameFr   String?
+  isBattleOnly Boolean @default(false)
+  order        Int
+  /// Groupe de versions où la variante apparaît (motifs de Prismillon : X et Y).
+  introducedVersionGroupId Int?
+  type1Id      Int?
+  type2Id      Int?
+
+  pokemon Pokemon @relation(fields: [pokemonId], references: [id])
+  type1   Type?   @relation("CosmeticFormType1", fields: [type1Id], references: [id])
+  type2   Type?   @relation("CosmeticFormType2", fields: [type2Id], references: [id])
+
+  @@index([pokemonId])
 }
 
 /// Types d'une forme avant un changement (Mélofée Normal jusqu'à la 5e génération, Magnéti
@@ -282,8 +316,8 @@ model PokemonPastType {
 /// Capacité (Charge, Lance-Flammes…) avec ses valeurs actuelles. Celles d'avant un changement
 /// (Morsure Normal en 1re génération, Lance-Flammes à 95 de puissance jusqu'à la 5e) sont dans `MovePastValue`.
 model Move {
-  id           Int     @id
-  slug         String  @unique
+  id           Int    @id
+  slug         String @unique
   nameFr       String
   nameEn       String
   generationId Int
@@ -458,7 +492,7 @@ model EncounterConditionOnEncounter {
 }
 
 // ---------------------------------------------------------------------------
-// Utilisateur : captures et chasses shiny
+// Utilisateur : captures et shasses shiny
 // ---------------------------------------------------------------------------
 
 /// Un Pokémon attrapé par un utilisateur dans un jeu donné.
@@ -479,20 +513,41 @@ model Capture {
   @@index([userId, versionId])
 }
 
+/// Forme non par défaut attrapée dans un jeu (Rattata d'Alola, Prismillon Blizzard), en complément de `Capture`
+/// qui compte l'espèce. Formes de combat (Méga, Gigamax…) exclues : voir `isCapturableForm`.
+model FormCapture {
+  id        String   @id @default(cuid())
+  userId    String
+  speciesId Int
+  versionId Int
+  /// « p10091 » : une forme `Pokemon` ; « f10086 » : une variante `CosmeticForm`.
+  form      String
+  caughtAt  DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  species Species @relation(fields: [speciesId], references: [id])
+  version Version @relation(fields: [versionId], references: [id])
+
+  @@unique([userId, versionId, form])
+  @@index([userId, speciesId])
+}
+
 enum HuntStatus {
   ACTIVE
   COMPLETED
   ABANDONED
 }
 
-/// Chasse shiny en cours (ou terminée) : un compteur par (utilisateur, espèce, jeu).
+/// Shasse shiny en cours (ou terminée) : un compteur par (utilisateur, espèce, jeu).
 model ShinyHunt {
   id          String     @id @default(cuid())
   userId      String
   speciesId   Int
   versionId   Int
+  /// Forme chassée (Rattata d'Alola) ; null = forme par défaut de l'espèce.
+  pokemonId   Int?
   count       Int        @default(0)
-  /// Méthode de chasse libre : "Masuda", "Chaîne", "Full odds", …
+  /// Méthode de shasse libre : "Masuda", "Chaîne", "Full odds", …
   method      String?
   status      HuntStatus @default(ACTIVE)
   startedAt   DateTime   @default(now())
@@ -502,17 +557,20 @@ model ShinyHunt {
   user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   species Species       @relation(fields: [speciesId], references: [id])
   version Version       @relation(fields: [versionId], references: [id])
+  pokemon Pokemon?      @relation(fields: [pokemonId], references: [id])
   capture ShinyCapture?
 
   @@index([userId, status])
 }
 
-/// Shiny obtenu, issu ou non d'une chasse (un shiny full-odds n'a pas de chasse).
+/// Shiny obtenu, issu ou non d'une shasse (un shiny full-odds n'a pas de shasse).
 model ShinyCapture {
   id         String   @id @default(cuid())
   userId     String
   speciesId  Int
   versionId  Int
+  /// Forme obtenue (Rattata d'Alola) ; null = forme par défaut de l'espèce.
+  pokemonId  Int?
   huntId     String?  @unique
   /// Nombre de rencontres au moment de la capture, si connu.
   encounters Int?
@@ -524,9 +582,27 @@ model ShinyCapture {
   user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   species Species    @relation(fields: [speciesId], references: [id])
   version Version    @relation(fields: [versionId], references: [id])
+  pokemon Pokemon?   @relation(fields: [pokemonId], references: [id])
   hunt    ShinyHunt? @relation(fields: [huntId], references: [id])
 
   @@index([userId])
+}
+
+/// Équipe nommée composée pour un jeu ; un utilisateur peut en garder plusieurs par jeu.
+model Team {
+  id        String   @id @default(cuid())
+  userId    String
+  versionId Int
+  name      String
+  /// Six emplacements au format de l'URL de la page Équipe : « 6.53.394-0-25 » (forme.capacités, 0 = vide).
+  slots     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version Version @relation(fields: [versionId], references: [id])
+
+  @@index([userId, versionId])
 }
 
 // ---------------------------------------------------------------------------
@@ -545,8 +621,10 @@ model User {
   accounts      Account[]
 
   captures      Capture[]
+  formCaptures  FormCapture[]
   shinyHunts    ShinyHunt[]
   shinyCaptures ShinyCapture[]
+  teams         Team[]
 
   @@unique([email])
   @@map("user")

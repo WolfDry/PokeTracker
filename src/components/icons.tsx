@@ -32,6 +32,67 @@ export const MoonIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const EyeIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10Z" />
+    <circle cx="10" cy="10" r="2.5" />
+  </Icon>
+);
+
+export const EyeOffIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M8.2 4.7A7.6 7.6 0 0 1 10 4.5c5 0 8 5.5 8 5.5a14 14 0 0 1-2.2 2.9M12.9 14.8a7.4 7.4 0 0 1-2.9.7c-5 0-8-5.5-8-5.5a14.4 14.4 0 0 1 3.4-4" />
+    <path d="M8.2 8.2a2.5 2.5 0 0 0 3.6 3.6M3 3l14 14" />
+  </Icon>
+);
+
+export const LogoutIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M8 17H4.5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1H8M13 14l4-4-4-4M17 10H8" />
+  </Icon>
+);
+
+export const OverviewIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3" y="3" width="5.5" height="5.5" rx="1.25" />
+    <rect x="11.5" y="3" width="5.5" height="5.5" rx="1.25" />
+    <rect x="3" y="11.5" width="5.5" height="5.5" rx="1.25" />
+    <rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.25" />
+  </Icon>
+);
+
+/** Living dex, vue Mosaïque : une grille serrée (le Résumé a déjà les quatre carrés). */
+export const MosaicIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="2.75" y="2.75" width="4" height="4" rx="1" />
+    <rect x="8" y="2.75" width="4" height="4" rx="1" />
+    <rect x="13.25" y="2.75" width="4" height="4" rx="1" />
+    <rect x="2.75" y="8" width="4" height="4" rx="1" />
+    <rect x="8" y="8" width="4" height="4" rx="1" />
+    <rect x="13.25" y="8" width="4" height="4" rx="1" />
+    <rect x="2.75" y="13.25" width="4" height="4" rx="1" />
+    <rect x="8" y="13.25" width="4" height="4" rx="1" />
+    <rect x="13.25" y="13.25" width="4" height="4" rx="1" />
+  </Icon>
+);
+
+/** Living dex, vue Boîtes : une boîte du PC, bandeau de titre et cases. */
+export const BoxesIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="2.5" y="4" width="15" height="12.5" rx="2" />
+    <path d="M2.5 8.5h15M7.5 8.5v8M12.5 8.5v8" />
+  </Icon>
+);
+
+/** Living dex, vue Itinéraire : un chemin d'un point à un autre. */
+export const RouteIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="5" cy="4.5" r="2" />
+    <circle cx="15" cy="15.5" r="2" />
+    <path d="M7 4.5h5.5a3 3 0 0 1 0 6h-5a3 3 0 0 0 0 6H13" />
+  </Icon>
+);
+
 export const CheckIcon = (p: IconProps) => (
   <Icon size={14} {...p}>
     <path d="m4 10.5 4 4 8-9" />
@@ -66,6 +127,12 @@ export const LinkIcon = (p: IconProps) => (
 export const StarIcon = (p: IconProps) => (
   <Icon size={16} {...p}>
     <path d="m10 2.5 2.3 4.9 5.2.7-3.8 3.7.9 5.2L10 14.5 5.4 17l.9-5.2L2.5 8.1l5.2-.7Z" />
+  </Icon>
+);
+
+export const ChevronLeftIcon = (p: IconProps) => (
+  <Icon size={16} {...p}>
+    <path d="m13 4-6 6 6 6" />
   </Icon>
 );
 
@@ -133,11 +200,5 @@ export const TeamIcon = (p: IconProps) => (
     <circle cx="4.5" cy="13" r="2" />
     <circle cx="10" cy="13" r="2" />
     <circle cx="15.5" cy="13" r="2" />
-  </Icon>
-);
-
-export const PokeballIcon = (p: IconProps) => (
-  <Icon size={40} {...p}>
-    <path d="M450.46,256.09C449.35,175.17,399.81,102.71,324,73.79,247.59,44.67,157.49,69,105.82,132.13,54.4,195,46.61,285.58,88.49,355.68c41.8,69.95,123.74,106,203.55,91.63,91-16.37,156.14-98.12,158.35-189.14A20.16,20.16,0,0,0,450.46,256.09ZM119.05,174.38C152.76,118,220.23,87,285,99.43c69.4,13.29,120.43,70.47,128.83,139H318.41c-8.26-27.36-32-48-62.62-48-29.65,0-55.15,20.65-63.11,48H97.74A158,158,0,0,1,119.05,174.38ZM286.13,256.1c-2,38.75-60.67,39.4-60.67,0S284.17,217.33,286.13,256.1Zm24,149.79C246.85,428.58,175,408.74,132.3,356.82a157.53,157.53,0,0,1-34.57-83H192.6c7.91,27.39,33.7,48,63.19,48,30.67,0,54.36-20.68,62.62-48h95.45C406.61,333,367.54,385.32,310.14,405.89Z" />
   </Icon>
 );

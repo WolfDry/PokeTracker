@@ -3,7 +3,7 @@
 > « Une collection, pas un tableau de bord. »
 > Encre chaude sur papier, une seule famille typographique, la couleur réservée aux sprites et aux types. L'interface s'efface pour laisser la place aux Pokémon.
 
-Canvas visuel (fondations, composants, écrans) : https://claude.ai/code/artifact/dae487c0-1d9e-4242-8ab7-1427313482f6
+Canvas visuel (fondations, composants, écrans) : <https://claude.ai/code/artifact/dae487c0-1d9e-4242-8ab7-1427313482f6>
 Implémentation : tokens dans [`src/app/globals.css`](../src/app/globals.css), classes partagées dans [`src/components/ui.ts`](../src/components/ui.ts), icônes dans [`src/components/icons.tsx`](../src/components/icons.tsx).
 
 ## Principes
@@ -53,7 +53,7 @@ Manrope (Google Fonts, `--font-manrope`), une seule famille. Chiffres tabulaires
 | corps | 15/24 | 400 | texte |
 | `t-small` | 13/20 | 400 | métadonnées, listes denses, aide |
 | `t-caption` | 12/16 | 600, +0.06em, capitales, `ink-2` | légende au-dessus d'un titre, en-têtes de tableau, étiquettes |
-| `t-counter` | 72 (96 dès `sm`) | 800, -0.04em | le compteur de chasse : le seul chiffre héroïque |
+| `t-counter` | 72 (96 dès `sm`) | 800, -0.04em | le compteur de shasse : le seul chiffre héroïque |
 
 ## Espacements, rayons, tailles
 
@@ -83,6 +83,30 @@ Manrope (Google Fonts, `--font-manrope`), une seule famille. Chiffres tabulaires
 
 Composants React de structure : `PageHeader` (légende, titre display, intro, actions), `SectionHeader`, `Breadcrumb`, `StatusBadge` (tons `neutral | success | shiny | danger`), `TypeBadge`, `TypeDots` (points de type + noms en retrait, sous un sprite dominant), `ProgressBar`, `ThemeToggle`, `MobileTabBar`.
 
+### Accueil (`CurrentGame`, `GameTimeline`) — DA « Pokédex »
+
+L'accueil (et l'en-tête, partagé) porte la nouvelle direction artistique, validée le 27/10/2026 : l'appareil Pokédex, en **touches de couleur**. Les autres pages gardent pour l'instant la DA « collection » décrite ci-dessus. Maquettes : <https://claude.ai/artifact/JEJC3H24fF5LxqDaMy2d3Z>
+
+- **Coque** (`--shell`, `--shell-deep`, `--on-shell`) : rouge fixe, celui de l'en-tête et de la génération choisie dans la frise. Voyants : `--led`/`--led-ring` (le grand voyant bleu du logo, reflet compris) et `--led-red`/`--led-yellow`/`--led-green` (les trois petits ; les deux points rouges au-dessus de l'écran).
+- **Teinte du jeu** : chaque jeu a une teinte et un chroma oklch (`hue`, `chroma` dans `game-catalog.ts`, le National prend le rouge de la coque). Un élément `.game-tint` les reçoit en `--game-h`/`--game-c` (`gameTintStyle`) et en dérive `game` (« Continuer », mention « En cours », bordure du jeu en cours), `game-soft` et `game-line` (l'écran), `game-text` (texte teinté sur surface), `on-game`. Sans teinte : neutre.
+- **Écran** (`pokedex-screen`) : fond `game-soft` quadrillé de `game-line` tous les 14 px, bordure `game-line`. Remplace la boîte Surface 2 des mascottes.
+- **Typographie** : titres en **Rubik** 700 (`font-display`, `--font-rubik`), texte en Manrope ; numéros en afficheur **Space Mono** 700 (`t-lcd`, `--font-space-mono`) : `N° 1007`, `N° 0001 → 1025`.
+- **Formes** : plus arrondies — cartes 24 px (22 sur mobile), boutons en pilule (`gameButton`, `pillButton` dans `ui.ts`).
+
+**En-tête** (`SiteHeader`) : coque collante de 64 px, grand voyant (38 px, 32 sur mobile, anneau `led-ring`, liseré `shell-deep`), trois petits voyants, « PokeTracker » en Rubik ; boutons ronds 44 px `on-shell` à 15 %. Dessous, le décroché de la coque (non collant, 18 px, 14 sur mobile) part du bord gauche de la fenêtre et finit en biais 400 px après le début du contenu.
+
+En haut, deux cartes (`2fr · 1fr` dès `lg`) : **Ta partie en cours**, à la teinte du jeu — la mascotte (172 px, 96 sur mobile) dans l'écran du Pokédex (`PokedexScreen` : cadre Surface 2 au coin bas gauche arrondi de 44 px, deux voyants rouges au-dessus, n° national de la mascotte en afficheur dans l'écran — sous le titre sur mobile —, bouton rond et haut-parleur dessous dès `sm`), légende précédée d'un voyant `game`, nom du jeu en Rubik 44 px (25 sur mobile), `Génération IX · Paldea`, « Continuer » `gameButton` et « Changer de jeu » `pillButton` → `#jeux` (pleine largeur, empilés sur mobile) ; et **Pokédex National** (cinq sprites ronds qui se chevauchent, titre Rubik, plage `N° 0001 → 1025` en afficheur, pilule « Ouvrir » ; ligne compacte avec chevron sous `lg`). À la première visite, la carte du jeu laisse la place à un titre display « Quel jeu as-tu dans les mains ? » ; un squelette Surface 2 la réserve tant que le jeu mémorisé n'est pas relu. Le jeu en cours vit dans le store `useGameStore` (`src/store/`), mémorisé dans `localStorage`, posé par la page `/jeu/[slug]`.
+
+Dessous, **la frise des générations**, à la teinte du jeu en cours : une pastille ronde par génération (56 px, 48 sur mobile ; chiffre romain en Rubik, bordure `line-strong` sur Surface ; la génération choisie en coque pleine avec un relief `shell-deep` en bas) reliées par un trait `line` de 2 px, la région en gras dessous et, sous la génération du jeu en cours, une pastille `game` « En cours » (un simple point sur mobile). Sur mobile la frise défile horizontalement et garde l'étape choisie centrée. Elle s'ouvre sur la génération du jeu en cours, à défaut la plus récente. Le panneau de l'étape : grand chiffre romain Rubik `line-strong` (96 px, 56 sur mobile), région, `Génération IX · 3 jeux`, flèches précédent/suivant rondes de 44 px ; puis les jeux en cartes affiche (grille `auto-fill` 168 px, 2 colonnes sur mobile, coins 20 px) : mascotte de la jaquette dans un écran carré à la teinte de **son** jeu, dans la forme propre au jeu (Kyurem Noir pour Noir 2, Primo-Groudon pour Rubis Oméga — liste curée dans `src/lib/data/game-catalog.ts`), nom en gras ; le jeu en cours a une bordure `game` de 2 px et la mention « En cours » en `game-text` précédée d'un point.
+
+### Résumé d'un jeu (`/jeu/[slug]`) — DA « Pokédex »
+
+Proposition « D · Bento » du canvas <https://claude.ai/artifact/TPCJBUNzBCFGDgGmRNUvPX>, validée le 04/11/2026. Des tuiles de tailles inégales (coins 24 px, 22 sur mobile, bordure `line` renforcée au survol) en `flex-wrap` : à gauche (`2 1 560px`) le **living dex** en grande tuile puis l'**équipe** large et basse ; à droite (`1 1 300px`), une tuile haute pour les **shasses**. Chaque tuile-lien a une légende `t-caption` (icône + titre) et une flèche dans un rond Surface 2 de 36 px. Pas de nom de Pokémon : des sprites, le nom reste dans `alt` ou dans l'`aria-label` du lien.
+
+- **Living dex** : `142 / 400` en afficheur (72 px, 56 sur mobile) pour le Pokédex principal du jeu (le National tous jeux confondus), barre fine `game` (verte si complet), les autres Pokédex en une ligne `t-small` ; à droite un écran `pokedex-screen` (coin bas gauche 28 px) « DERNIÈRES CAPTURES » avec les quatre dernières espèces cochées, **toujours en sprite normal**, sous leur forme régionale du jeu.
+- **Équipe** (pas pour le National) : nom de la dernière équipe modifiée et nombre d'équipes à droite de la légende, six sprites libres (shiny si l'espèce est obtenue en shiny dans le jeu), emplacement vide en rond pointillé.
+- **Shasses en cours** : jusqu'à quatre (`HuntSummaryRow`) — sprite dans un écran de 84 px (`SpoilerSprite`, lien vers la shasse), compteur en afficheur 26 px, bouton rond `game` « +1 » de 44 px ; l'état d'enregistrement n'apparaît qu'en cas d'échec. Puis « Nouvelle shasse » et, en bas sous un filet, **Derniers shiny** : les quatre derniers obtenus (sprites shiny dans des boîtes Surface 2) et `9 / 400` du shiny dex.
+
 ### Page Pokédex (`PokedexExplorer`)
 
 Cartes « affiche » : le sprite (160 px, 112 sur mobile) au centre d'une carte bordée, le numéro en filigrane Surface 2 en haut à gauche, la case « attrapé » en haut à droite (cible 44 px), nom en gras puis `TypeDots`. Barre d'outils collante sous l'en-tête (`sm+`) : recherche, sélecteurs Jeu et Pokédex (s'il y en a plusieurs) habillés en chip avec leur étiquette `t-caption`, Tous / Attrapés / Manquants, sélecteur Type. Sur mobile : recherche + bouton « Filtres » (pastille = filtres actifs) qui ouvre un panneau `shadow-float` par-dessus la grille, rangé par sections (Jeu · Pokédex · Statut · Type), pied « Réinitialiser / Voir N Pokémon ».
@@ -101,7 +125,7 @@ En-tête « famille » sur trois colonnes dès `lg` (224 px · identité · 300 
 
 ## Navigation
 
-- Desktop (`sm+`) : en-tête collant 64 px — logo, sections (`NavLinks`), recherche, bascule de thème, compte.
+- Desktop (`sm+`) : en-tête collant 64 px (la coque rouge, voir Accueil) — logo, sections (`NavLinks`), recherche, bascule de thème, compte.
 - Mobile : en-tête réduit (logo, recherche, thème, compte) + barre d'onglets fixée en bas (`MobileTabBar`, icônes Pokédex / Rencontres / Captures / Shiny / Équipe). Le `<main>` réserve `pb-28` pour ne rien cacher.
 
 ## Icônes

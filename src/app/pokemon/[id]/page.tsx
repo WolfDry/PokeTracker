@@ -5,13 +5,18 @@ import { Suspense } from "react";
 import { ArrowLeftIcon, ArrowRightIcon, StarIcon } from "@/components/icons";
 import { SectionHeader } from "@/components/page-header";
 import { SpeciesCaptureChips } from "@/components/species-capture-chips";
+import { SpeciesCaptureTable } from "@/components/species-capture-table";
 import { SpeciesFamily } from "@/components/species-family";
 import { StatusBadge } from "@/components/status-badge";
-import { card, dexNumber, ghostButton, secondaryButton, smallButton, textLink } from "@/components/ui";
-import { getSpeciesCaptures } from "@/lib/data/captures";
-import { isDlcVersion } from "@/lib/data/filters";
-import { getPokedexHrefs } from "@/lib/data/pokedex-pages";
+import { ConfirmButton } from "@/components/confirm-button";
+import { card, dangerButton, dexNumber, ghostButton, secondaryButton, smallButton, textLink } from "@/components/ui";
+import { getSpeciesCaptures, getSpeciesFormCaptures } from "@/lib/data/captures";
+import { getCapturableForms, getVersionFormOrders } from "@/lib/data/forms";
+import { isDlcVersion, livingDexHref } from "@/lib/data/filters";
 import { getShinies, getSpeciesHunts } from "@/lib/data/shiny";
+import { AddShinyLink, NewHuntLink } from "@/components/new-hunt-link";
+import { huntHref } from "@/lib/shiny";
+import { deleteShinyAction } from "@/lib/shiny-actions";
 import { getEvolutionFamily, getSpeciesById, getSpeciesEncounters } from "@/lib/data/species";
 import { getCurrentUser } from "@/lib/session";
 
@@ -31,7 +36,14 @@ function formatLevel(min: number, max: number) {
   return min === max ? `Niv. ${min}` : `Niv. ${min}-${max}`;
 }
 
-async function MyCaptures({ speciesId, versions }: { speciesId: number; versions: { id: number; slug: string; nameFr: string }[] }) {
+type MyCapturesProps = {
+  speciesId: number;
+  speciesName: string;
+  base: { pokemonId: number; nameFr: string | null };
+  versions: { id: number; slug: string; nameFr: string }[];
+};
+
+async function MyCaptures({ speciesId, speciesName, base, versions }: MyCapturesProps) {
   const user = await getCurrentUser();
   if (!user) {
     return (
@@ -47,14 +59,33 @@ async function MyCaptures({ speciesId, versions }: { speciesId: number; versions
   // et les extensions sont suivies avec leur jeu de base.
   const unique = [...new Map(versions.filter((v) => !isDlcVersion(v.slug)).map((v) => [v.id, v])).values()];
   if (unique.length === 0) return <p className="t-small text-ink-2">Ce Pokémon n&apos;est dans aucun Pokédex régional.</p>;
-  const captures = await getSpeciesCaptures(user.id, speciesId);
-  return <SpeciesCaptureChips speciesId={speciesId} versions={unique} captured={captures.map((c) => c.id)} />;
+  const [captures, allForms, orders, formCaptures] = await Promise.all([
+    getSpeciesCaptures(user.id, speciesId),
+    getCapturableForms(),
+    getVersionFormOrders(),
+    getSpeciesFormCaptures(user.id, speciesId),
+  ]);
+  // Formes sorties dans au moins un de ces jeux : une ligne par forme, une colonne par jeu.
+  const forms = (allForms[speciesId] ?? []).filter((form) => unique.some((v) => form.introducedOrder <= (orders[v.id] ?? 0)));
+  if (forms.length === 0) return <SpeciesCaptureChips speciesId={speciesId} versions={unique} captured={captures.map((c) => c.id)} />;
+  return (
+    <SpeciesCaptureTable
+      speciesId={speciesId}
+      speciesName={speciesName}
+      base={base}
+      versions={unique}
+      forms={forms}
+      orders={orders}
+      captured={captures.map((c) => c.id)}
+      capturedForms={formCaptures}
+    />
+  );
 }
 
 const numberFr = new Intl.NumberFormat("fr-FR");
 const dateFr = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" });
 
-/** Chasses en cours et shinies obtenus pour cette espèce, avec les raccourcis vers les formulaires. */
+/** Shasses en cours et shinies obtenus pour cette espèce, avec les raccourcis vers les formulaires. */
 async function MyShinies({ speciesId }: { speciesId: number }) {
   const user = await getCurrentUser();
   if (!user) return null;
@@ -67,10 +98,10 @@ async function MyShinies({ speciesId }: { speciesId: number }) {
           {hunts.map((hunt) => (
             <li key={hunt.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 t-small">
               <span>
-                Chasse en cours dans {hunt.version.nameFr} : <b className="font-bold text-ink">{numberFr.format(hunt.count)}</b> rencontres
+                Shasse en cours dans {hunt.version.nameFr} : <b className="font-bold text-ink">{numberFr.format(hunt.count)}</b> rencontres
                 {hunt.method && <span className="text-ink-2"> · {hunt.method}</span>}
               </span>
-              <Link href={`/shiny/chasse/${hunt.id}`} className={`${secondaryButton} ${smallButton} ml-auto`}>
+              <Link href={huntHref(hunt.version.slug, hunt.id)} className={`${secondaryButton} ${smallButton} ml-auto`}>
                 Ouvrir le compteur
               </Link>
             </li>
@@ -85,17 +116,26 @@ async function MyShinies({ speciesId }: { speciesId: number }) {
                 {shiny.encounters !== null && ` après ${numberFr.format(shiny.encounters)} rencontres`}
                 {shiny.nickname && <span className="text-ink-2"> — « {shiny.nickname} »</span>}
               </span>
+              {/* Supprimer un shiny précis ; décocher l'espèce dans le shiny dex retire tous ceux du jeu. */}
+              <form action={deleteShinyAction.bind(null, shiny.id)} className="ml-auto">
+                <ConfirmButton
+                  message={`Supprimer ce shiny (${shiny.version.nameFr})${shiny.huntId ? " et la shasse dont il est issu" : ""} ?`}
+                  className={`${dangerButton} ${smallButton} border-0 px-2`}
+                >
+                  Supprimer
+                </ConfirmButton>
+              </form>
             </li>
           ))}
         </ul>
       )}
       <div className="flex flex-wrap gap-2">
-        <Link href={`/shiny/nouvelle?espece=${speciesId}`} className={`${secondaryButton} ${smallButton}`}>
-          Lancer une chasse shiny
-        </Link>
-        <Link href={`/shiny/ajouter?espece=${speciesId}`} className={`${ghostButton} ${smallButton}`}>
+        <NewHuntLink speciesId={speciesId} className={`${secondaryButton} ${smallButton}`}>
+          Lancer une shasse shiny
+        </NewHuntLink>
+        <AddShinyLink speciesId={speciesId} className={`${ghostButton} ${smallButton}`}>
           Ajouter un shiny
-        </Link>
+        </AddShinyLink>
       </div>
     </section>
   );
@@ -106,12 +146,7 @@ export default async function SpeciesPage({ params }: PageProps<"/pokemon/[id]">
   const speciesId = parseId(id);
   if (!speciesId) notFound();
 
-  const [species, family, encounters, pokedexHrefs] = await Promise.all([
-    getSpeciesById(speciesId),
-    getEvolutionFamily(speciesId),
-    getSpeciesEncounters(speciesId),
-    getPokedexHrefs(),
-  ]);
+  const [species, family, encounters] = await Promise.all([getSpeciesById(speciesId), getEvolutionFamily(speciesId), getSpeciesEncounters(speciesId)]);
   if (!species || !family) notFound();
 
   // Jeux où l'espèce se rencontre sans figurer dans leur Pokédex régional (Celebi dans Rubis via le disque bonus
@@ -146,11 +181,16 @@ export default async function SpeciesPage({ params }: PageProps<"/pokemon/[id]">
         <SectionHeader title="Mes captures" />
         {/* Dépend de la session : streamé, le reste de la fiche reste en cache. */}
         <Suspense fallback={<div aria-busy className="h-8 w-64 animate-pulse rounded-full bg-surface-2" />}>
-          <MyCaptures speciesId={species.id} versions={pokedexRows.flatMap((p) => p.versions)} />
+          <MyCaptures
+            speciesId={species.id}
+            speciesName={species.nameFr}
+            base={{ pokemonId: species.defaultPokemon.id, nameFr: species.defaultPokemon.formNameFr }}
+            versions={pokedexRows.flatMap((p) => p.versions)}
+          />
         </Suspense>
       </section>
 
-      {/* Chasses shiny et shinies de l'espèce : rien à afficher sans compte. */}
+      {/* Shasses shiny et shinies de l'espèce : rien à afficher sans compte. */}
       <Suspense fallback={null}>
         <MyShinies speciesId={species.id} />
       </Suspense>
@@ -178,7 +218,7 @@ export default async function SpeciesPage({ params }: PageProps<"/pokemon/[id]">
                       {pokedex.versions.map((version, index) => (
                         <span key={version.id}>
                           {index > 0 && ", "}
-                          <Link href={pokedexHrefs[version.slug] ?? "/pokedex"} className={textLink}>
+                          <Link href={livingDexHref(version.slug)} className={textLink}>
                             {version.nameFr}
                           </Link>
                         </span>
@@ -203,7 +243,7 @@ export default async function SpeciesPage({ params }: PageProps<"/pokemon/[id]">
             {encounters.map((entry) => (
               <div key={entry.version.id} className={`${card} space-y-2 p-4`}>
                 <h3 className="font-semibold">
-                  <Link href={pokedexHrefs[entry.version.slug] ?? "/pokedex"} className="hover:underline">
+                  <Link href={livingDexHref(entry.version.slug)} className="hover:underline">
                     {entry.version.nameFr}
                   </Link>
                 </h3>

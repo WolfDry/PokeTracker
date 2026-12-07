@@ -6,6 +6,8 @@ import { MAX_MOVES, type TeamMove } from "@/lib/moves";
 // ou à défaut ceux du Pokémon (une attaque de son type, STAB).
 
 export const TEAM_SIZE = 6;
+/** Longueur maximale du nom d'une équipe sauvegardée. */
+export const TEAM_NAME_MAX = 40;
 
 type Chart = Pick<TeamBuilderData, "types" | "chart">;
 
@@ -157,6 +159,15 @@ export function encodeTeam(team: TeamSlotIds[]) {
   const parts = team.map((slot) => (slot ? [slot.pokemonId, ...slot.moveIds].join(".") : "0"));
   while (parts.length > 0 && parts[parts.length - 1] === "0") parts.pop();
   return parts.join("-");
+}
+
+/** Les six formes d'une équipe sauvegardée (« 6.53.394-0-25 »), `null` pour un emplacement vide. */
+export function teamPokemonIds(slots: string): (number | null)[] {
+  const parts = slots ? slots.split("-") : [];
+  return Array.from({ length: TEAM_SIZE }, (_, i) => {
+    const id = Number((parts[i] ?? "").split(".")[0]);
+    return Number.isInteger(id) && id > 0 ? id : null;
+  });
 }
 
 /** Les formes absentes de `available` laissent leur emplacement vide ; les capacités restent à valider côté serveur. */

@@ -55,7 +55,7 @@ export async function getTeamBuilderData(versionSlug: string): Promise<TeamBuild
   });
   if (!version) return null;
 
-  // La page Pokédex du jeu regroupe ses Pokédex (Galar + Isolarmure + Couronneige) ; Colosseum et XD n'ont que le national.
+  // Les Pokédex du jeu sont regroupés (Galar + Isolarmure + Couronneige) ; Colosseum et XD n'ont que le national.
   const pages = await getPokedexPages();
   const page = pages.find((p) => p.games.some((g) => g.slug === versionSlug));
   if (!page) return null;

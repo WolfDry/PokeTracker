@@ -7,8 +7,8 @@ import { LocationPicker } from "@/components/location-picker";
 import { PageHeader } from "@/components/page-header";
 import { notice, secondaryButton, textLink } from "@/components/ui";
 import { getVersionLocations } from "@/lib/data/encounters";
+import { livingDexHref } from "@/lib/data/filters";
 import { getVersionBySlug, getVersionSlugs } from "@/lib/data/games";
-import { getPokedexHrefs } from "@/lib/data/pokedex-pages";
 
 export async function generateStaticParams() {
   const slugs = await getVersionSlugs();
@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: PageProps<"/rencontres/[versi
 
 export default async function VersionEncountersPage({ params }: PageProps<"/rencontres/[version]">) {
   const { version: slug } = await params;
-  const [data, pokedexHrefs] = await Promise.all([getVersionLocations(slug), getPokedexHrefs()]);
+  const data = await getVersionLocations(slug);
   if (!data) notFound();
   const { version, groups, locationCount } = data;
   const coverage = version.coverage;
@@ -54,8 +54,8 @@ export default async function VersionEncountersPage({ params }: PageProps<"/renc
           </p>
         }
         actions={
-          <Link href={pokedexHrefs[version.slug] ?? "/pokedex"} className={secondaryButton}>
-            <PokedexIcon size={18} /> Pokédex du jeu
+          <Link href={livingDexHref(version.slug)} className={secondaryButton}>
+            <PokedexIcon size={18} /> Living dex du jeu
           </Link>
         }
       />

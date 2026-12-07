@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useEffect, useId } from "react";
 import { ChevronRightIcon, MinusIcon, PlusIcon, StarIcon } from "@/components/icons";
-import { PokemonSprite } from "@/components/pokemon-sprite";
 import { CompleteHuntForm } from "@/components/shiny-forms";
+import { SpoilerSprite } from "@/components/spoiler-sprite";
 import { card, cardLink, input, secondaryButton, spriteBox, textLink } from "@/components/ui";
 import { useHuntCounter, type SaveStatus } from "@/components/use-hunt-counter";
 import type { Hunt } from "@/lib/data/shiny";
+import { huntHref } from "@/lib/shiny";
 
 const numberFr = new Intl.NumberFormat("fr-FR");
 
@@ -38,7 +39,7 @@ function StatusLine({ status, error, retry }: { status: SaveStatus; error: strin
 const kbd = "inline-block min-w-[22px] rounded-[6px] border border-b-2 border-line-strong bg-surface px-1.5 text-center text-xs leading-5 text-ink-2";
 
 /**
- * Compteur principal d'une chasse : gros chiffre, −1 / +1, saisie directe, raccourcis clavier,
+ * Compteur principal d'une shasse : gros chiffre, −1 / +1, saisie directe, raccourcis clavier,
  * et le formulaire de clôture (« Shiny trouvé ! ») qui envoie le compte affiché.
  */
 export function HuntCounter({ hunt }: { hunt: Hunt }) {
@@ -136,16 +137,16 @@ export function HuntCounter({ hunt }: { hunt: Hunt }) {
   );
 }
 
-/** Carte compacte d'une chasse en cours (page Shiny) : +1 rapide et lien vers le compteur. */
+/** Carte compacte d'une shasse en cours (page Shiny) : +1 rapide et lien vers le compteur. */
 export function HuntCard({ hunt }: { hunt: Hunt }) {
   const counter = useHuntCounter(hunt.id, hunt.count);
   return (
     <li className={`${cardLink} flex items-center gap-3 p-3`}>
-      <Link href={`/shiny/chasse/${hunt.id}`} className={`${spriteBox} size-14`}>
-        <PokemonSprite pokemonId={hunt.species.pokemonId} alt="" size={56} shiny />
+      <Link href={huntHref(hunt.version.slug, hunt.id)} className={`${spriteBox} size-14`}>
+        <SpoilerSprite pokemonId={hunt.species.pokemonId} alt="" size={56} />
       </Link>
       <div className="min-w-0 flex-1">
-        <Link href={`/shiny/chasse/${hunt.id}`} className="block truncate font-semibold hover:underline">
+        <Link href={huntHref(hunt.version.slug, hunt.id)} className="block truncate font-semibold hover:underline">
           {hunt.species.nameFr}
         </Link>
         <p className="truncate t-small text-ink-2">{hunt.method ?? "Méthode non précisée"}</p>
@@ -160,6 +161,37 @@ export function HuntCard({ hunt }: { hunt: Hunt }) {
       >
         <PlusIcon size={20} />
       </button>
+    </li>
+  );
+}
+
+/**
+ * Shasse dans le résumé d'un jeu (dans un `.game-tint`) : le sprite dans un écran du Pokédex, sans nom
+ * (il reste dans le lien), le compteur en afficheur et +1. L'état d'enregistrement n'apparaît qu'en cas d'échec.
+ */
+export function HuntSummaryRow({ hunt }: { hunt: Hunt }) {
+  const counter = useHuntCounter(hunt.id, hunt.count);
+  return (
+    <li className="space-y-1">
+      <div className="flex items-center gap-3.5">
+        <Link
+          href={huntHref(hunt.version.slug, hunt.id)}
+          aria-label={`Shasse : ${hunt.species.nameFr}`}
+          className="grid size-[84px] shrink-0 place-items-center rounded-[10px_10px_10px_22px] pokedex-screen"
+        >
+          <SpoilerSprite pokemonId={hunt.species.pokemonId} alt="" size={96} className="size-[76px] object-contain" />
+        </Link>
+        <output className="min-w-0 flex-1 truncate font-mono text-[26px] leading-8 font-bold tracking-[-0.04em]">{numberFr.format(counter.count)}</output>
+        <button
+          type="button"
+          onClick={() => counter.add(1)}
+          aria-label={`+1 pour ${hunt.species.nameFr}`}
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-game font-mono text-sm font-bold text-on-game transition-opacity hover:opacity-90"
+        >
+          +1
+        </button>
+      </div>
+      {counter.status === "error" && <StatusLine status={counter.status} error={counter.error} retry={counter.retry} />}
     </li>
   );
 }

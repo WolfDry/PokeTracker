@@ -50,3 +50,5 @@ next-env.d.ts
 
 # data downloaded by the import script
 /data/cache
+
+/.claude/compte-test.md
