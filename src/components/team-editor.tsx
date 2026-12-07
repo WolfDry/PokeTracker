@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState, useTransition } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { CheckIcon } from "@/components/icons";
 import { TeamBuilder, type TeamSlot } from "@/components/team-builder";
@@ -23,8 +23,25 @@ const encode = (team: TeamSlot[]) => encodeTeam(team.map((slot) => slot && { pok
 /**
  * Équipe sauvegardée d'un jeu : le constructeur d'équipe, avec son nom et une sauvegarde explicite (jamais
  * automatique). Les modifications en cours vivent dans l'URL jusqu'à la sauvegarde.
+ *
+ * La page visitée reste montée (Activity) : une fois une nouvelle équipe créée (ou copiée), l'éditeur repart de
+ * zéro quand il est masqué, pour que « Nouvelle équipe » ne rouvre pas l'équipe déjà enregistrée.
  */
-export function TeamEditor({ data, initialTeam, saved: initialSaved }: Props) {
+export function TeamEditor(props: Props) {
+  const [generation, setGeneration] = useState(0);
+  const created = useRef(false);
+  useLayoutEffect(
+    () => () => {
+      if (!created.current) return;
+      created.current = false;
+      setGeneration((g) => g + 1);
+    },
+    [],
+  );
+  return <TeamEditorContent key={generation} {...props} onCreated={() => (created.current = true)} />;
+}
+
+function TeamEditorContent({ data, initialTeam, saved: initialSaved, onCreated }: Props & { onCreated: () => void }) {
   const router = useRouter();
   const nameId = useId();
   const slug = data.game.slug;
@@ -62,6 +79,7 @@ export function TeamEditor({ data, initialTeam, saved: initialSaved }: Props) {
       }
       if (asCopy || isNew) {
         // Nouvelle équipe : on passe sur son adresse, l'équipe sauvegardée y est rechargée.
+        if (isNew) onCreated();
         router.replace(`/jeu/${slug}/equipe/${result.teamId}`);
         return;
       }

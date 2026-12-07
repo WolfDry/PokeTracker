@@ -14,7 +14,9 @@ import {
   setHuntStatus,
   setShinyObtained,
 } from "@/lib/data/shiny";
+import { getCapturableForms, getVersionFormOrders } from "@/lib/data/forms";
 import { getPokemonForm } from "@/lib/data/species";
+import { formsInGame } from "@/lib/forms";
 import { getCurrentUser } from "@/lib/session";
 import { huntHref, MAX_HUNT_COUNT } from "@/lib/shiny";
 
@@ -77,12 +79,22 @@ const completeSchema = z.object({ huntId: z.string().min(1), count: optionalCoun
 const shinySchema = z.object({ speciesId, pokemonId, versionId, method, encounters: optionalCount, nickname, note, caughtAt });
 
 const UNKNOWN_FORM = "Forme inconnue pour ce Pokémon.";
+const FORM_NOT_IN_GAME = "Cette forme n'existe pas dans ce jeu.";
 
 /** La forme doit appartenir à l'espèce et exister hors combat (pas de Méga) ; `null` = forme par défaut. */
 async function isValidForm(speciesId: number, pokemonId: number | null) {
   if (pokemonId === null) return true;
   const form = await getPokemonForm(pokemonId);
   return form !== null && form.speciesId === speciesId && !form.isBattleOnly;
+}
+
+/** Une forme non par défaut doit être déjà sortie dans le jeu (pas de Rattata d'Alola dans Rouge), comme pour les captures. */
+async function isFormInGame(speciesId: number, pokemonId: number | null, versionId: number) {
+  if (pokemonId === null) return true;
+  const form = await getPokemonForm(pokemonId);
+  if (!form || form.isDefault) return true;
+  const [forms, orders] = await Promise.all([getCapturableForms(), getVersionFormOrders()]);
+  return formsInGame(forms[speciesId], orders[versionId]).some((f) => f.key === `p${pokemonId}`);
 }
 
 function fieldErrors(error: z.ZodError): Partial<Record<ShinyField, string>> {
@@ -117,6 +129,7 @@ export async function createHuntAction(_prev: ShinyFormState, formData: FormData
   try {
     const { speciesId, pokemonId, versionId, method, count } = parsed.data;
     if (!(await isValidForm(speciesId, pokemonId))) return { fieldErrors: { speciesId: UNKNOWN_FORM }, values: values(formData, fields) };
+    if (!(await isFormInGame(speciesId, pokemonId, versionId))) return { fieldErrors: { speciesId: FORM_NOT_IN_GAME }, values: values(formData, fields) };
     hunt = await createHunt(user.id, { speciesId, pokemonId, versionId, method, count: count ?? 0 });
   } catch (error) {
     console.error("[shiny]", error);
@@ -198,6 +211,9 @@ export async function addShinyAction(_prev: ShinyFormState, formData: FormData):
   try {
     if (!(await isValidForm(parsed.data.speciesId, parsed.data.pokemonId))) {
       return { fieldErrors: { speciesId: UNKNOWN_FORM }, values: values(formData, fields) };
+    }
+    if (!(await isFormInGame(parsed.data.speciesId, parsed.data.pokemonId, parsed.data.versionId))) {
+      return { fieldErrors: { speciesId: FORM_NOT_IN_GAME }, values: values(formData, fields) };
     }
     shiny = await createShiny(user.id, parsed.data);
   } catch (error) {

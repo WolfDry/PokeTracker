@@ -3,6 +3,11 @@
 import { useCallback, useState, useTransition } from "react";
 import { type CaptureActionResult, toggleCaptureAction, toggleFormCaptureAction } from "@/lib/capture-actions";
 
+/** Jeu et contenu des données serveur : change quand le serveur renvoie d'autres captures, pas à chaque rendu. */
+function sourceKey(versionId: number, initial: readonly (number | string)[]) {
+  return `${versionId}:${[...initial].sort().join(",")}`;
+}
+
 /** Server Action qui enregistre une coche : captures (par défaut) ou shiny dex. */
 export type ToggleAction = (versionId: number, speciesId: number, value: boolean, pokemonId?: number) => Promise<CaptureActionResult>;
 
@@ -13,10 +18,12 @@ export type ToggleAction = (versionId: number, speciesId: number, value: boolean
 export function useCaptures(versionId: number, initial: number[], action: ToggleAction = toggleCaptureAction) {
   const [captured, setCaptured] = useState(() => new Set(initial));
   const [error, setError] = useState<string | null>(null);
-  // Changement de jeu sans remonter le composant : on repart des captures de ce jeu.
-  const [currentVersion, setCurrentVersion] = useState(versionId);
-  if (currentVersion !== versionId) {
-    setCurrentVersion(versionId);
+  // La page reste montée entre deux visites (Activity) : autre jeu, ou captures relues par le serveur depuis
+  // (coche faite ailleurs, shasse terminée), on repart de ce qu'il renvoie.
+  const source = sourceKey(versionId, initial);
+  const [currentSource, setCurrentSource] = useState(source);
+  if (currentSource !== source) {
+    setCurrentSource(source);
     setCaptured(new Set(initial));
     setError(null);
   }
@@ -54,9 +61,10 @@ export function useCaptures(versionId: number, initial: number[], action: Toggle
 export function useFormCaptures(versionId: number, initial: string[]) {
   const [captured, setCaptured] = useState(() => new Set(initial));
   const [error, setError] = useState<string | null>(null);
-  const [currentVersion, setCurrentVersion] = useState(versionId);
-  if (currentVersion !== versionId) {
-    setCurrentVersion(versionId);
+  const source = sourceKey(versionId, initial);
+  const [currentSource, setCurrentSource] = useState(source);
+  if (currentSource !== source) {
+    setCurrentSource(source);
     setCaptured(new Set(initial));
     setError(null);
   }
