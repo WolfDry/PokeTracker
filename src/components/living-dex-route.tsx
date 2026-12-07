@@ -6,7 +6,7 @@ import { CheckIcon } from "@/components/icons";
 import { type ChecklistEntry, formatLevel, pickLabel, type RouteLocation, toggleLabel, type Wording } from "@/components/living-dex-shared";
 import { PokemonSprite } from "@/components/pokemon-sprite";
 import { spriteBox } from "@/components/ui";
-import type { SpeciesLocation } from "@/lib/data/encounters";
+import type { SpeciesArea, SpeciesLocation } from "@/lib/data/encounters";
 
 type Props = {
   /** Pokémon du Pokédex, déjà filtrés par la recherche. */
@@ -26,7 +26,9 @@ type Props = {
 };
 
 type Encounter = { entry: ChecklistEntry; location: SpeciesLocation };
-type Stop = { location: SpeciesLocation; region: string; encounters: Encounter[] };
+/** Sous-zone d'un arrêt, avec les Pokémon du Pokédex qu'on y rencontre. */
+type Zone = { area: SpeciesArea; encounters: { entry: ChecklistEntry; area: SpeciesArea }[] };
+type Stop = { location: SpeciesLocation; region: string; encounters: Encounter[]; zones: Zone[] };
 
 const collator = new Intl.Collator("fr", { numeric: true });
 
@@ -44,8 +46,21 @@ function buildStops(entries: ChecklistEntry[], route: RouteLocation[]): Stop[] {
     .sort((a, b) => collator.compare(a[0].location.nameFr, b[0].location.nameFr));
   return [...ordered, ...others].map((encounters) => {
     const { location } = encounters[0];
-    return { location, region: regions.get(location.id) ?? "Autres lieux", encounters };
+    return { location, region: regions.get(location.id) ?? "Autres lieux", encounters, zones: buildZones(encounters) };
   });
+}
+
+/** Sous-zones d'un lieu où l'on rencontre au moins un Pokémon du Pokédex : la zone principale d'abord, puis par id. */
+function buildZones(encounters: Encounter[]): Zone[] {
+  const byArea = new Map<number, Zone>();
+  for (const { entry, location } of encounters) {
+    for (const area of location.areas) {
+      const zone = byArea.get(area.id) ?? { area, encounters: [] };
+      zone.encounters.push({ entry, area });
+      byArea.set(area.id, zone);
+    }
+  }
+  return [...byArea.values()].sort((a, b) => Number(a.area.label !== null) - Number(b.area.label !== null) || a.area.id - b.area.id);
 }
 
 /**
@@ -67,7 +82,7 @@ export function LivingDexRoute({ entries, captured, route, hideDone, coverageNot
 
   return (
     <ol className="flex flex-col">
-      {views.map(({ location, region, missing, caughtHere, done }, i) => {
+      {views.map(({ location, region, zones, missing, caughtHere, done }, i) => {
         const isNext = location.id === nextId;
         const regionLabel = i === 0 || views[i - 1].region !== region ? region : null;
 
@@ -102,42 +117,38 @@ export function LivingDexRoute({ entries, captured, route, hideDone, coverageNot
                     : `${missing.length} à attraper${caughtHere.length > 0 ? ` · ${caughtHere.length} déjà attrapé${caughtHere.length > 1 ? "s" : ""}` : ""}`}
                 </span>
               </div>
-              {!done && (
-                <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2">
-                  {missing.map(({ entry, location: here }) => (
-                    <li key={entry.species.id}>
-                      <MissingCard
-                        entry={entry}
-                        detail={`${here.methods.join(", ")} · ${formatLevel(here.minLevel, here.maxLevel)}`}
-                        selected={entry.species.id === selectedId}
+              {/* Un lieu en une seule zone s'affiche d'un bloc ; sinon une section par sous-zone (« 1er ét. », « Zone 1 »…). */}
+              {zones.length === 1 ? (
+                <ZoneBody
+                  zone={zones[0]}
+                  captured={captured}
+                  hideDone={hideDone}
+                  selectedId={selectedId}
+                  quick={quick}
+                  wording={wording}
+                  onPick={onPick}
+                  onToggle={onToggle}
+                />
+              ) : (
+                !(done && hideDone) &&
+                // « Replier les lieux terminés » masque aussi les sous-zones terminées d'un lieu en cours.
+                zones
+                  .filter((zone) => !hideDone || zone.encounters.some(({ entry }) => !captured.has(entry.species.id)))
+                  .map((zone) => (
+                    <section key={zone.area.id} aria-label={zone.area.label ?? "Zone principale"} className="flex flex-col gap-2 border-l-2 border-line pl-3">
+                      <ZoneHeader zone={zone} captured={captured} />
+                      <ZoneBody
+                        zone={zone}
+                        captured={captured}
+                        hideDone={hideDone}
+                        selectedId={selectedId}
                         quick={quick}
                         wording={wording}
-                        onPick={() => onPick(entry)}
-                        onToggle={() => onToggle(entry)}
+                        onPick={onPick}
+                        onToggle={onToggle}
                       />
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {caughtHere.length > 0 && !(done && hideDone) && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="mr-1 text-xs text-ink-3">Déjà attrapés ici</span>
-                  {caughtHere.map(({ entry }) => (
-                    <button
-                      key={entry.species.id}
-                      type="button"
-                      onClick={() => onPick(entry)}
-                      aria-pressed={quick ? true : entry.species.id === selectedId}
-                      aria-label={pickLabel(entry.species.nameFr, true, quick, wording)}
-                      title={entry.species.nameFr}
-                      className={`grid size-9 place-items-center rounded-full bg-surface-2 transition-colors hover:bg-line ${
-                        entry.species.id === selectedId ? "outline-2 outline-offset-2 outline-game" : ""
-                      }`}
-                    >
-                      <PokemonSprite pokemonId={entry.species.pokemonId} fallbackId={entry.species.id} alt="" size={32} className="size-[30px] object-contain" />
-                    </button>
-                  ))}
-                </div>
+                    </section>
+                  ))
               )}
             </div>
           </li>,
@@ -179,6 +190,76 @@ export function LivingDexRoute({ entries, captured, route, hideDone, coverageNot
         </li>
       )}
     </ol>
+  );
+}
+
+type ZoneProps = {
+  zone: Zone;
+  captured: Set<number>;
+  hideDone: boolean;
+  selectedId: number | undefined;
+  quick: boolean;
+  wording: Wording;
+  onPick: (entry: ChecklistEntry) => void;
+  onToggle: (entry: ChecklistEntry) => void;
+};
+
+/** Titre d'une sous-zone : son nom et ce qu'il reste à y attraper. */
+function ZoneHeader({ zone, captured }: Pick<ZoneProps, "zone" | "captured">) {
+  const missing = zone.encounters.filter(({ entry }) => !captured.has(entry.species.id)).length;
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-2">
+      <h4 className="text-sm font-bold">{zone.area.label ?? "Zone principale"}</h4>
+      <span className="text-xs text-ink-2">{missing === 0 ? "Tout est attrapé" : `${missing} à attraper`}</span>
+    </div>
+  );
+}
+
+/** Pokémon d'une sous-zone : cartes de ceux à attraper, puis les ronds de ceux déjà attrapés. */
+function ZoneBody({ zone, captured, hideDone, selectedId, quick, wording, onPick, onToggle }: ZoneProps) {
+  const missing = zone.encounters.filter(({ entry }) => !captured.has(entry.species.id));
+  const caughtHere = zone.encounters.filter(({ entry }) => captured.has(entry.species.id));
+  const done = missing.length === 0;
+  return (
+    <>
+      {!done && (
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2">
+          {missing.map(({ entry, area }) => (
+            <li key={entry.species.id}>
+              <MissingCard
+                entry={entry}
+                detail={`${area.methods.join(", ")} · ${formatLevel(area.minLevel, area.maxLevel)}`}
+                selected={entry.species.id === selectedId}
+                quick={quick}
+                wording={wording}
+                onPick={() => onPick(entry)}
+                onToggle={() => onToggle(entry)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      {caughtHere.length > 0 && !(done && hideDone) && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-xs text-ink-3">Déjà attrapés ici</span>
+          {caughtHere.map(({ entry }) => (
+            <button
+              key={entry.species.id}
+              type="button"
+              onClick={() => onPick(entry)}
+              aria-pressed={quick ? true : entry.species.id === selectedId}
+              aria-label={pickLabel(entry.species.nameFr, true, quick, wording)}
+              title={entry.species.nameFr}
+              className={`grid size-9 place-items-center rounded-full bg-surface-2 transition-colors hover:bg-line ${
+                entry.species.id === selectedId ? "outline-2 outline-offset-2 outline-game" : ""
+              }`}
+            >
+              <PokemonSprite pokemonId={entry.species.pokemonId} fallbackId={entry.species.id} alt="" size={32} className="size-[30px] object-contain" />
+            </button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 

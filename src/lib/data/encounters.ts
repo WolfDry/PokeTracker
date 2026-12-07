@@ -5,6 +5,7 @@ import { dlcVersionSlugs, HIDDEN_LOCATION_PREFIX, humanizeSlug, isHiddenLocation
 import { getVersionBySlug } from "@/lib/data/games";
 import { locationRanks } from "@/lib/data/location-order";
 import {
+  areaLabel,
   collapseConditionRows,
   type ConditionMeta,
   type EncounterArea,
@@ -67,6 +68,15 @@ export async function getVersionLocations(versionSlug: string) {
   return { version, groups, locationCount: rows.length };
 }
 
+/** Sous-zone d'un lieu où l'on rencontre l'espèce : « 1er ét. », « Zone 1 »… ; `label` vide pour la zone principale. */
+export type SpeciesArea = {
+  id: number;
+  label: string | null;
+  methods: string[];
+  minLevel: number;
+  maxLevel: number;
+};
+
 export type SpeciesLocation = {
   id: number;
   slug: string;
@@ -76,12 +86,14 @@ export type SpeciesLocation = {
   methods: string[];
   minLevel: number;
   maxLevel: number;
+  /** Sous-zones du lieu où l'on rencontre l'espèce : la zone principale d'abord, puis par id. */
+  areas: SpeciesArea[];
 };
 
 /**
  * Index « espèce → lieux » d'un jeu, pour lister les Pokémon manquants avec où les trouver.
  * Toutes les formes confondues, extensions du jeu incluses (Épée ⊃ Isolarmure, Couronneige) ;
- * méthodes dans l'ordre PokeAPI, niveaux min/max tous lieux.
+ * méthodes dans l'ordre PokeAPI, niveaux min/max tous lieux, puis le détail par sous-zone.
  */
 export async function getVersionSpeciesLocations(versionId: number): Promise<Record<number, SpeciesLocation[]>> {
   cacheLife("max");
@@ -101,11 +113,12 @@ export async function getVersionSpeciesLocations(versionId: number): Promise<Rec
       pokemon: { select: { speciesId: true } },
       method: { select: { nameFr: true, order: true } },
       version: { select: { slug: true } },
-      locationArea: { select: { location: { select: { id: true, slug: true, nameFr: true } } } },
+      locationArea: { select: { id: true, slug: true, nameFr: true, location: { select: { id: true, slug: true, nameFr: true } } } },
     },
   });
 
-  type Acc = SpeciesLocation & { methodOrder: Map<string, number> };
+  type AreaAcc = Omit<SpeciesArea, "methods"> & { methodOrder: Map<string, number> };
+  type Acc = Omit<SpeciesLocation, "areas"> & { methodOrder: Map<string, number>; areas: Map<number, AreaAcc> };
   const bySpecies = new Map<number, Map<number, Acc>>();
   for (const e of encounters) {
     const locations = bySpecies.get(e.pokemon.speciesId) ?? new Map<number, Acc>();
@@ -117,24 +130,41 @@ export async function getVersionSpeciesLocations(versionId: number): Promise<Rec
       methodOrder: new Map(),
       minLevel: e.minLevel,
       maxLevel: e.maxLevel,
+      areas: new Map(),
     };
     // Un lieu présent dans le jeu de base et une extension : on renvoie vers le jeu de base.
     if (e.version.slug === version.slug) entry.versionSlug = version.slug;
     entry.methodOrder.set(e.method.nameFr, e.method.order);
     entry.minLevel = Math.min(entry.minLevel, e.minLevel);
     entry.maxLevel = Math.max(entry.maxLevel, e.maxLevel);
+    const area = entry.areas.get(e.locationArea.id) ?? {
+      id: e.locationArea.id,
+      label: areaLabel(e.locationArea, location.nameFr),
+      methodOrder: new Map(),
+      minLevel: e.minLevel,
+      maxLevel: e.maxLevel,
+    };
+    area.methodOrder.set(e.method.nameFr, e.method.order);
+    area.minLevel = Math.min(area.minLevel, e.minLevel);
+    area.maxLevel = Math.max(area.maxLevel, e.maxLevel);
+    entry.areas.set(area.id, area);
     locations.set(location.id, entry);
     bySpecies.set(e.pokemon.speciesId, locations);
   }
 
   const collator = new Intl.Collator("fr", { numeric: true });
+  const sortedMethods = (methodOrder: Map<string, number>) => [...methodOrder.entries()].sort((a, b) => a[1] - b[1]).map(([name]) => name);
   const index: Record<number, SpeciesLocation[]> = {};
   for (const [speciesId, locations] of bySpecies) {
     index[speciesId] = [...locations.values()]
       .sort((a, b) => collator.compare(a.nameFr, b.nameFr))
-      .map(({ methodOrder, ...location }) => ({
+      .map(({ methodOrder, areas, ...location }) => ({
         ...location,
-        methods: [...methodOrder.entries()].sort((a, b) => a[1] - b[1]).map(([name]) => name),
+        methods: sortedMethods(methodOrder),
+        // Zone principale d'abord, puis les sous-zones par id, comme le tableau d'un lieu.
+        areas: [...areas.values()]
+          .sort((a, b) => Number(a.label !== null) - Number(b.label !== null) || a.id - b.id)
+          .map(({ methodOrder: areaMethods, ...area }) => ({ ...area, methods: sortedMethods(areaMethods) })),
       }));
   }
   return index;

@@ -92,3 +92,81 @@ export function collapseConditionRows(rows: EncounterRow[], meta: ConditionMeta)
   }
   return result;
 }
+
+/**
+ * Sous-zones sans nom dans PokeAPI (surtout Alola) : libellé tiré de leur identifiant. Traductions faites à la main,
+ * à reprendre si un nom officiel diffère.
+ */
+const AREA_SLUG_LABELS_FR: Record<string, string> = {
+  "abandoned-site": "Site abandonné",
+  "aether-house": "Maison Æther",
+  "all-areas": "Toutes les zones",
+  base: "Pied",
+  beachfront: "Front de mer",
+  cave: "Grotte",
+  center: "Centre",
+  cliff: "Falaise",
+  crag: "Zone rocheuse",
+  "dyes-house": "Maison de Dye",
+  east: "Est",
+  "east-cave": "Grotte est",
+  "elite-four-defeated": "Après la Ligue",
+  "farthest-hollow": "Cavité du fond",
+  "fossil-restoration-center": "Centre de restauration des fossiles",
+  "hauoli-outskirts": "Faubourgs d'Ekaeka",
+  "huntail-boat": "Bateau Serpang",
+  inside: "Intérieur",
+  "low-tide": "Marée basse",
+  north: "Nord",
+  "north-oras": "Nord",
+  northeast: "Nord-est",
+  northwest: "Nord-ouest",
+  "outer-cape": "Cap",
+  outside: "Extérieur",
+  "police-station": "Poste de police",
+  "poni-island-reached": "Après l'arrivée à Poni",
+  "rumination-field": "Champ de rumination",
+  "shopping-district": "Quartier commerçant",
+  south: "Sud",
+  "south-oras": "Sud",
+  "surf-association": "Association de surf",
+  "throne-room": "Salle du trône",
+  "totems-den": "Repaire du Totem",
+  "trainers-school": "École des Dresseurs",
+  "trial-site": "Lieu de l'épreuve",
+  "ulaula-island-reached": "Après l'arrivée à Ula-Ula",
+  "ultra-crater": "Ultra-Cratère",
+  "ultra-deep-sea": "Ultra-Abysses",
+  "ultra-desert": "Ultra-Désert",
+  "ultra-forest": "Ultra-Forêt",
+  "ultra-jungle": "Ultra-Jungle",
+  "ultra-plant": "Ultra-Centrale",
+  "ultra-ruin": "Ultra-Ruines",
+  waterfall: "Cascade",
+  west: "Ouest",
+};
+
+/** « 1f » → « RdC », « 3f » → « 2e ét. », « b1f » → « 1er s-sol », comme les noms français de PokeAPI. */
+function floorLabel(slug: string): string | null {
+  const match = /^(b?)(\d+)f$/.exec(slug);
+  if (!match) return null;
+  const level = Number(match[2]) - (match[1] ? 0 : 1);
+  if (level === 0) return "RdC";
+  return `${level}${level === 1 ? "er" : "e"} ${match[1] ? "s-sol" : "ét."}`;
+}
+
+/**
+ * Nom court d'une sous-zone, sans le nom du lieu : « Mont Couronné (1er ét.) » → « 1er ét. »,
+ * « Grand Marais Zone 1 » → « Zone 1 » ; sans nom, tiré de l'identifiant (« east » → « Est »).
+ * `null` pour la zone principale (sans nom, au nom du lieu, ou « main »).
+ */
+export function areaLabel(area: { nameFr: string | null; slug: string | null }, locationNameFr: string): string | null {
+  if (!area.nameFr) return area.slug ? (AREA_SLUG_LABELS_FR[area.slug] ?? floorLabel(area.slug)) : null;
+  const rest = area.nameFr.startsWith(locationNameFr) ? area.nameFr.slice(locationNameFr.length) : area.nameFr;
+  const label = rest
+    .trim()
+    .replace(/^[-–—,:]\s*/, "")
+    .replace(/^\((.*)\)$/, "$1")
+    .trim();
+  return label || null;
+}
