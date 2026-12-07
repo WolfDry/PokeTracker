@@ -141,7 +141,7 @@ Chaque phase se termine par une vérification concrète avant de passer à la su
 - GitHub Actions : `ci.yml` (lint + types à chaque push) et `import-data.yml` (import PokeAPI sur la base de prod à la demande, puis `POST /api/revalidate` avec `REVALIDATE_SECRET`)
 - ✔ URL publique : à valider après la mise en ligne (comptes Vercel/Neon et secrets à créer de ton côté)
 
-### Phase 9 — Hub par jeu 🚧 (nov. 2026)
+### Phase 9 — Hub par jeu ✅ (7 déc. 2026, PR #1)
 
 L'app s'organise autour du jeu choisi sur l'accueil : `/jeu/[slug]` donne un résumé et trois onglets.
 
@@ -156,7 +156,43 @@ L'app s'organise autour du jeu choisi sur l'accueil : `/jeu/[slug]` donne un ré
 - Ajout d'un shiny sans shasse : `/jeu/[slug]/shiny/ajouter?espece=` (jeu fixé ; choix au National), ouvert depuis le shiny dex ou la fiche Pokémon (jeu en cours) ; retour au shiny dex du jeu du shiny. Shasses en pause listées dans le shiny dex (Reprendre / Supprimer). Suppression d'un shiny précis depuis la fiche Pokémon
 - `/compte` (pseudo, déconnexion) : bouton dans la coque de l'en-tête
 - Anciennes routes supprimées (`/captures`, `/shiny`, `/equipe`, `/pokedex`, `/recherche`, `/jeux`) : 404, sans redirection. Restent hors hub : fiche Pokémon, `/rencontres` et `/lieux`
-- ✔ À vérifier connecté : coches living dex / shiny dex, mode spoiler, shasse d'une forme régionale, cycle de vie d'une équipe (création, sauvegarde, rechargement avec modifications, copie, suppression)
+- `/shiny/galerie` non reprise : le shiny dex montre ce qui est obtenu, la fiche Pokémon le détail de chaque shiny (date, rencontres, surnom, suppression). La méthode et la note d'un shiny sans shasse sont enregistrées mais plus affichées nulle part
+- ✔ Vérifié connecté le 7 déc. 2026 (compte de test `test-claude@example.test`, conservé pour les tests) : coches living dex / shiny dex, mode spoiler, shasse d'une forme régionale, cycle de vie d'une équipe (création, sauvegarde, rechargement avec modifications, copie, suppression)
+
+### Phase 10 — Compagnon de partie (itinéraire) 📋
+
+But : pouvoir garder l'appli ouverte à côté de sa partie. La vue **Itinéraire** du living dex (`/jeu/[slug]/captures`) devient l'outil qui suit le parcours du joueur dans le jeu et remplace `/rencontres`.
+
+- **Zones découpées** : chaque lieu est divisé en ses sous-zones (`LocationArea` : « 1F », « rive nord »…), comme sur `/rencontres/[jeu]/[lieu]` ; une sous-zone sans Pokémon du Pokédex filtré n'apparaît pas
+- **Taux de rencontre** : pourcentage de chance de tomber sur le Pokémon dans la zone, par méthode (somme des slots, comme en phase 4 : Chenipotte 20 + 10 + 10 + 5 = 45 %) ; conditions (heure, saison…) affichées quand le taux en dépend
+- **Filtres par méthode** : hautes herbes, surf, canne, super canne, méga canne, éclate-roc… ; puces cochables, choix mémorisé avec la vue (`living-dex-store.ts`)
+- **Starters** : une fois un starter coché, les deux autres ne sont plus proposés à la capture dans le jeu (grisés, avec « starter non choisi »). PokeAPI ne marque pas les starters : liste par jeu tenue à la main (comme les mascottes de l'accueil). Les Pokémon cadeaux (œuf, PNJ) restent dans « Hors des hautes herbes »
+- **Lien avec l'équipe** (`/jeu/[slug]/equipe`) :
+  - l'itinéraire signale les lieux où capturer un membre de l'équipe **ou une de ses pré-évolutions** (badge sur la zone et sur le sprite, filtre « Mon équipe »)
+  - capturer une pré-évolution coche le stade le plus évolué **sans dépasser celui de l'équipe** : Pichu capturé, Pikachu dans l'équipe → Pikachu est coché (pas Raichu) ; Raichu dans l'équipe → Raichu est coché
+  - la pré-évolution elle-même reste à cocher à part pour le living dex
+- **Panneau du living dex** (`living-dex-panel.tsx`) : le lien « + N autres lieux · voir la fiche » devient un bouton qui déplie les lieux masqués sur place ; les lieux du panneau mènent à la zone dans l'itinéraire au lieu de `/rencontres`
+- **« Ajouter un shiny » avec la forme** : le lien de la fiche Pokémon (`AddShinyLink`, `addShinyHref`) ne transmet que l'espèce ; il doit passer la forme (`&forme=`) comme « Shasser », pour qu'un Rattata d'Alola ne soit pas prérempli en Rattata de Kanto
+- **Suppression de `/rencontres`** (et `/rencontres/[jeu]/[lieu]`) une fois l'itinéraire au même niveau : 404 sans redirection, comme les anciennes routes de la phase 9. Liens à reprendre : fiche Pokémon, `/lieux/[slug]`, sélecteur de lieu, panneau
+- ✔ À vérifier sur une vraie partie (ex. Lune) : Route 1 découpée avec les bons taux, filtre « canne » seul, starter choisi qui grise les deux autres, Pichu capturé qui coche Pikachu de l'équipe
+
+À trancher avant de commencer :
+- Quelle équipe suivre quand il y en a plusieurs dans le jeu (la dernière modifiée, ou une équipe « active » à choisir) ?
+- Que devient `/lieux/[slug]` sans `/rencontres` (supprimée aussi, ou réduite à la liste des jeux qui renvoie vers l'itinéraire) ?
+- Les jeux où les starters d'autres régions s'obtiennent plus tard (X/Y, Soleil/Lune…) : seuls les starters du choix initial s'excluent
+
+### Phase 11 — Optimisation & performances 📋
+
+Mesurer d'abord, optimiser ensuite : chaque chantier part d'un chiffre avant / après.
+
+- **État des lieux** : Lighthouse (mobile) sur l'accueil, le living dex, le shiny dex et l'équipe ; taille des bundles JS (`next build`, analyse des chunks) ; temps des requêtes Prisma les plus lourdes ; nombre de requêtes par page
+- **Pistes à vérifier** (non mesurées pour l'instant) :
+  - données envoyées au client par le living dex (tout le Pokédex avec les lieux de chaque espèce, ×2 avec le shiny dex) : à alléger ou charger à la demande
+  - rendu des grandes grilles (400+ sprites en Mosaïque, National 1 025) : virtualisation ou rendu progressif, `loading="lazy"`, sprites en planche ou en AVIF/WebP
+  - cache : vérifier que les données de référence restent en `use cache` et que seules les données utilisateur partent à la requête ; pré-rendu partiel préservé sur les pages du hub
+  - requêtes Prisma : `select` au plus juste, index manquants, requêtes en double dans une même page
+  - interactions : temps de réponse des coches (UI optimiste), re-rendus du panneau et des filtres
+- ✔ Objectifs à fixer après l'état des lieux (ex. LCP mobile < 2,5 s, JS du living dex divisé par deux)
 
 ## 4. Plus tard (hors v1)
 
@@ -164,6 +200,7 @@ L'app s'organise autour du jeu choisi sur l'accueil : `/jeu/[slug]` donne un ré
 - Formes alternatives (régionales, Méga…) dans le Pokédex (déjà gérées pour les shasses et shinies)
 - Shiny-lock : PokeAPI n'a pas la donnée, liste à tenir à la main (comme les mascottes de l'accueil)
 - Odds shiny affichés selon la méthode et le jeu
+- Mise en ligne Vercel + Neon (prête depuis la phase 8, comptes et secrets à créer)
 - Export/import des données utilisateur
 - Bilingue FR/EN
 
