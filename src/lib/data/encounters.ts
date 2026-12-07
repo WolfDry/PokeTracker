@@ -5,6 +5,7 @@ import { dlcVersionSlugs, HIDDEN_LOCATION_PREFIX, humanizeSlug, isHiddenLocation
 import { getVersionBySlug } from "@/lib/data/games";
 import { locationRanks } from "@/lib/data/location-order";
 import {
+  type AreaSlot,
   areaLabel,
   collapseConditionRows,
   type ConditionMeta,
@@ -15,6 +16,8 @@ import {
   type EncounterRow,
   type EncounterVersion,
   type LocationEncounterTable,
+  type MethodRate,
+  summarizeRates,
 } from "@/lib/encounters";
 import { prisma } from "@/lib/prisma";
 
@@ -73,6 +76,8 @@ export type SpeciesArea = {
   id: number;
   label: string | null;
   methods: string[];
+  /** Chance de rencontrer l'espèce dans la zone, par méthode (slots cumulés), avec les conditions dont elle dépend. */
+  rates: MethodRate[];
   minLevel: number;
   maxLevel: number;
 };
@@ -111,13 +116,15 @@ export async function getVersionSpeciesLocations(versionId: number): Promise<Rec
       minLevel: true,
       maxLevel: true,
       pokemon: { select: { speciesId: true } },
+      rarity: true,
       method: { select: { nameFr: true, order: true } },
+      conditions: { select: { conditionValue: { select: { id: true, nameFr: true } } } },
       version: { select: { slug: true } },
       locationArea: { select: { id: true, slug: true, nameFr: true, location: { select: { id: true, slug: true, nameFr: true } } } },
     },
   });
 
-  type AreaAcc = Omit<SpeciesArea, "methods"> & { methodOrder: Map<string, number> };
+  type AreaAcc = Omit<SpeciesArea, "methods" | "rates"> & { methodOrder: Map<string, number>; slots: Map<string, AreaSlot> };
   type Acc = Omit<SpeciesLocation, "areas"> & { methodOrder: Map<string, number>; areas: Map<number, AreaAcc> };
   const bySpecies = new Map<number, Map<number, Acc>>();
   for (const e of encounters) {
@@ -141,9 +148,16 @@ export async function getVersionSpeciesLocations(versionId: number): Promise<Rec
       id: e.locationArea.id,
       label: areaLabel(e.locationArea, location.nameFr),
       methodOrder: new Map(),
+      slots: new Map(),
       minLevel: e.minLevel,
       maxLevel: e.maxLevel,
     };
+    // Plusieurs slots pour la même méthode et les mêmes conditions (Chenipotte 20 + 10 + 10 + 5) : on cumule.
+    const values = e.conditions.map((c) => c.conditionValue).sort((a, b) => a.id - b.id);
+    const slotKey = `${e.method.nameFr}|${values.map((v) => v.id).join(".")}`;
+    const slot = area.slots.get(slotKey) ?? { method: e.method.nameFr, order: e.method.order, values, rate: 0 };
+    slot.rate += e.rarity;
+    area.slots.set(slotKey, slot);
     area.methodOrder.set(e.method.nameFr, e.method.order);
     area.minLevel = Math.min(area.minLevel, e.minLevel);
     area.maxLevel = Math.max(area.maxLevel, e.maxLevel);
@@ -164,7 +178,11 @@ export async function getVersionSpeciesLocations(versionId: number): Promise<Rec
         // Zone principale d'abord, puis les sous-zones par id, comme le tableau d'un lieu.
         areas: [...areas.values()]
           .sort((a, b) => Number(a.label !== null) - Number(b.label !== null) || a.id - b.id)
-          .map(({ methodOrder: areaMethods, ...area }) => ({ ...area, methods: sortedMethods(areaMethods) })),
+          .map(({ methodOrder: areaMethods, slots, ...area }) => ({
+            ...area,
+            methods: sortedMethods(areaMethods),
+            rates: summarizeRates([...slots.values()]),
+          })),
       }));
   }
   return index;

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "@/components/icons";
-import { BOX_SIZE, type ChecklistEntry, formatLevel, roundButton, type Wording } from "@/components/living-dex-shared";
+import { BOX_SIZE, type ChecklistEntry, formatLevel, formatRates, roundButton, type Wording } from "@/components/living-dex-shared";
 import { DexSprite } from "@/components/living-dex-sprite";
 import { PokemonSprite } from "@/components/pokemon-sprite";
 import { TypeBadge } from "@/components/type-badge";
@@ -167,9 +167,25 @@ export function LivingDexPanel({
                     <Link href={`/rencontres/${location.versionSlug}/${location.slug}`} className="group flex items-center gap-3 py-1.5">
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="text-sm leading-5 font-semibold group-hover:underline">{location.nameFr}</span>
-                        <span className="text-xs text-ink-2">{location.methods.join(", ")}</span>
+                        {/* Un lieu en une zone : ses taux sur une ligne ; sinon une ligne par sous-zone, avec ses niveaux. */}
+                        {location.areas.length === 1 ? (
+                          <span className="text-xs text-ink-2">{formatRates(location.areas[0].rates)}</span>
+                        ) : (
+                          location.areas.map((area) => (
+                            <span key={area.id} className="flex items-baseline gap-3 text-xs text-ink-2">
+                              <span className="min-w-0 flex-1">
+                                <span className="font-semibold text-ink">{area.label ?? "Zone principale"}</span> · {formatRates(area.rates)}
+                              </span>
+                              <span className="font-mono whitespace-nowrap">{formatLevel(area.minLevel, area.maxLevel)}</span>
+                            </span>
+                          ))
+                        )}
                       </span>
-                      <span className="font-mono text-xs whitespace-nowrap text-ink-2">{formatLevel(location.minLevel, location.maxLevel)}</span>
+                      {location.areas.length === 1 && (
+                        <span className="self-start pt-0.5 font-mono text-xs whitespace-nowrap text-ink-2">
+                          {formatLevel(location.minLevel, location.maxLevel)}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 ))}

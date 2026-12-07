@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CheckIcon } from "@/components/icons";
-import { type ChecklistEntry, formatLevel, pickLabel, type RouteLocation, toggleLabel, type Wording } from "@/components/living-dex-shared";
+import { type ChecklistEntry, formatLevel, formatRates, pickLabel, type RouteLocation, toggleLabel, type Wording } from "@/components/living-dex-shared";
 import { PokemonSprite } from "@/components/pokemon-sprite";
 import { spriteBox } from "@/components/ui";
 import type { SpeciesArea, SpeciesLocation } from "@/lib/data/encounters";
@@ -228,7 +228,7 @@ function ZoneBody({ zone, captured, hideDone, selectedId, quick, wording, onPick
             <li key={entry.species.id}>
               <MissingCard
                 entry={entry}
-                detail={`${area.methods.join(", ")} · ${formatLevel(area.minLevel, area.maxLevel)}`}
+                detail={`${formatRates(area.rates)} · ${formatLevel(area.minLevel, area.maxLevel)}`}
                 selected={entry.species.id === selectedId}
                 quick={quick}
                 wording={wording}
@@ -312,7 +312,10 @@ function MissingCard({
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-sm leading-5 font-bold">{entry.species.nameFr}</span>
-          <span className="truncate text-xs text-ink-2">{detail}</span>
+          {/* Deux lignes au plus : les taux qui dépendent de l'heure ou de la saison sont longs ; le texte entier au survol. */}
+          <span className="line-clamp-2 text-xs text-ink-2" title={detail}>
+            {detail}
+          </span>
         </span>
       </button>
       {/* 44 px de cible autour du rond de 22 px. */}

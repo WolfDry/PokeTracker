@@ -93,6 +93,47 @@ export function collapseConditionRows(rows: EncounterRow[], meta: ConditionMeta)
   return result;
 }
 
+/** Slots cumulés d'une espèce dans une zone, pour une méthode et une combinaison de conditions. */
+export type AreaSlot = { method: string; order: number; values: { id: number; nameFr: string }[]; rate: number };
+
+/**
+ * Taux d'une méthode dans une zone. `when` liste les conditions dont le taux dépend (« Matin / Jour ») ;
+ * `null` quand le taux est le même dans tous les cas.
+ */
+export type MethodRate = { method: string; rate: number; when: string | null };
+
+/**
+ * Résume les slots d'une espèce dans une zone : un taux par méthode s'il ne dépend d'aucune condition, sinon un taux
+ * par groupe de conditions (« 20 % Matin / Jour, 10 % Nuit »). Les conditions communes à tous les cas d'une méthode
+ * (radio éteinte partout…) ne s'affichent pas.
+ */
+export function summarizeRates(slots: AreaSlot[]): MethodRate[] {
+  const byMethod = new Map<string, AreaSlot[]>();
+  for (const slot of slots) byMethod.set(slot.method, [...(byMethod.get(slot.method) ?? []), slot]);
+
+  return [...byMethod.values()]
+    .sort((a, b) => a[0].order - b[0].order)
+    .flatMap((variants): MethodRate[] => {
+      const method = variants[0].method;
+      const rates = new Set(variants.map((v) => v.rate));
+      if (rates.size === 1) return [{ method, rate: variants[0].rate, when: null }];
+      // Seules les valeurs qui distinguent les cas entre eux décrivent quand le taux change.
+      const common = variants[0].values.filter((value) => variants.every((v) => v.values.some((other) => other.id === value.id)));
+      const label = (variant: AreaSlot) =>
+        variant.values
+          .filter((value) => !common.some((c) => c.id === value.id))
+          .map((value) => value.nameFr)
+          .join(", ") || "Autres cas";
+      return [...rates]
+        .sort((a, b) => b - a)
+        .map((rate) => ({
+          method,
+          rate,
+          when: [...new Set(variants.filter((v) => v.rate === rate).map(label))].join(" / "),
+        }));
+    });
+}
+
 /**
  * Sous-zones sans nom dans PokeAPI (surtout Alola) : libellé tiré de leur identifiant. Traductions faites à la main,
  * à reprendre si un nom officiel diffère.

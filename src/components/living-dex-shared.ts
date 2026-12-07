@@ -1,6 +1,7 @@
 // Commun aux vues du living dex (mosaïque, boîtes, itinéraire) et à son panneau de détail.
 
 import type { SpeciesLocation } from "@/lib/data/encounters";
+import type { MethodRate } from "@/lib/encounters";
 import type { PokedexGridEntry } from "@/lib/data/pokedex";
 
 /** Espèce du Pokédex affiché, avec ses lieux de rencontre dans le jeu. */
@@ -38,6 +39,21 @@ export const WORDING = {
 export type Wording = (typeof WORDING)["captures"];
 
 export const formatLevel = (min: number, max: number) => (min === max ? `Niv. ${min}` : `Niv. ${min}–${max}`);
+
+/**
+ * Taux d'une zone, méthode par méthode : « Hautes herbes 45 % », « Hautes herbes 20 % (Matin / Jour), 10 % (Nuit) ».
+ * Un taux de 100 % sans condition (cadeau, Pokémon fixe) n'apporte rien : seule la méthode s'affiche.
+ */
+export function formatRates(rates: MethodRate[]): string {
+  const byMethod = new Map<string, MethodRate[]>();
+  for (const rate of rates) byMethod.set(rate.method, [...(byMethod.get(rate.method) ?? []), rate]);
+  return [...byMethod.entries()]
+    .map(([method, list]) => {
+      if (list.length === 1 && list[0].when === null) return list[0].rate === 100 ? method : `${method} ${list[0].rate} %`;
+      return `${method} ${list.map(({ rate, when }) => `${rate} %${when ? ` (${when})` : ""}`).join(", ")}`;
+    })
+    .join(" · ");
+}
 
 /** Case qui coche : « Marquer Germignon comme attrapé », « Retirer Germignon des shinies ». */
 export const toggleLabel = (name: string, caught: boolean, wording: Wording = WORDING.captures) =>
