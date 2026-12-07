@@ -117,7 +117,7 @@ export async function getVersionSpeciesLocations(versionId: number): Promise<Rec
       maxLevel: true,
       pokemon: { select: { speciesId: true } },
       rarity: true,
-      method: { select: { nameFr: true, order: true } },
+      method: { select: { slug: true, nameFr: true, order: true } },
       conditions: { select: { conditionValue: { select: { id: true, nameFr: true } } } },
       version: { select: { slug: true } },
       locationArea: { select: { id: true, slug: true, nameFr: true, location: { select: { id: true, slug: true, nameFr: true } } } },
@@ -155,7 +155,7 @@ export async function getVersionSpeciesLocations(versionId: number): Promise<Rec
     // Plusieurs slots pour la même méthode et les mêmes conditions (Chenipotte 20 + 10 + 10 + 5) : on cumule.
     const values = e.conditions.map((c) => c.conditionValue).sort((a, b) => a.id - b.id);
     const slotKey = `${e.method.nameFr}|${values.map((v) => v.id).join(".")}`;
-    const slot = area.slots.get(slotKey) ?? { method: e.method.nameFr, order: e.method.order, values, rate: 0 };
+    const slot = area.slots.get(slotKey) ?? { methodSlug: e.method.slug, method: e.method.nameFr, order: e.method.order, values, rate: 0 };
     slot.rate += e.rarity;
     area.slots.set(slotKey, slot);
     area.methodOrder.set(e.method.nameFr, e.method.order);

@@ -94,13 +94,13 @@ export function collapseConditionRows(rows: EncounterRow[], meta: ConditionMeta)
 }
 
 /** Slots cumulés d'une espèce dans une zone, pour une méthode et une combinaison de conditions. */
-export type AreaSlot = { method: string; order: number; values: { id: number; nameFr: string }[]; rate: number };
+export type AreaSlot = { methodSlug: string; method: string; order: number; values: { id: number; nameFr: string }[]; rate: number };
 
 /**
  * Taux d'une méthode dans une zone. `when` liste les conditions dont le taux dépend (« Matin / Jour ») ;
  * `null` quand le taux est le même dans tous les cas.
  */
-export type MethodRate = { method: string; rate: number; when: string | null };
+export type MethodRate = { methodSlug: string; method: string; order: number; rate: number; when: string | null };
 
 /**
  * Résume les slots d'une espèce dans une zone : un taux par méthode s'il ne dépend d'aucune condition, sinon un taux
@@ -114,9 +114,9 @@ export function summarizeRates(slots: AreaSlot[]): MethodRate[] {
   return [...byMethod.values()]
     .sort((a, b) => a[0].order - b[0].order)
     .flatMap((variants): MethodRate[] => {
-      const method = variants[0].method;
+      const { methodSlug, method, order } = variants[0];
       const rates = new Set(variants.map((v) => v.rate));
-      if (rates.size === 1) return [{ method, rate: variants[0].rate, when: null }];
+      if (rates.size === 1) return [{ methodSlug, method, order, rate: variants[0].rate, when: null }];
       // Seules les valeurs qui distinguent les cas entre eux décrivent quand le taux change.
       const common = variants[0].values.filter((value) => variants.every((v) => v.values.some((other) => other.id === value.id)));
       const label = (variant: AreaSlot) =>
@@ -127,7 +127,9 @@ export function summarizeRates(slots: AreaSlot[]): MethodRate[] {
       return [...rates]
         .sort((a, b) => b - a)
         .map((rate) => ({
+          methodSlug,
           method,
+          order,
           rate,
           when: [...new Set(variants.filter((v) => v.rate === rate).map(label))].join(" / "),
         }));

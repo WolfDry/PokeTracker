@@ -15,6 +15,8 @@ type Props = {
   route: RouteLocation[];
   /** Lieux où tout est attrapé réduits à leur nom. */
   hideDone: boolean;
+  /** Méthodes de rencontre retenues (slugs) ; vide = toutes. */
+  methods: Set<string>;
   coverageNote: string | null;
   selectedId: number | undefined;
   /** « Coche rapide » : un clic coche le Pokémon au lieu de l'afficher dans le panneau. */
@@ -50,6 +52,23 @@ function buildStops(entries: ChecklistEntry[], route: RouteLocation[]): Stop[] {
   });
 }
 
+/**
+ * Ne garde que les rencontres par les méthodes retenues : taux des autres méthodes retirés, puis sous-zones, lieux
+ * et Pokémon qui n'ont plus rien.
+ */
+function filterByMethods(entries: ChecklistEntry[], methods: Set<string>): ChecklistEntry[] {
+  return entries.flatMap((entry) => {
+    const locations = entry.locations.flatMap((location) => {
+      const areas = location.areas.flatMap((area) => {
+        const rates = area.rates.filter((rate) => methods.has(rate.methodSlug));
+        return rates.length > 0 ? [{ ...area, rates }] : [];
+      });
+      return areas.length > 0 ? [{ ...location, areas }] : [];
+    });
+    return locations.length > 0 ? [{ ...entry, locations }] : [];
+  });
+}
+
 /** Sous-zones d'un lieu où l'on rencontre au moins un Pokémon du Pokédex : la zone principale d'abord, puis par id. */
 function buildZones(encounters: Encounter[]): Zone[] {
   const byArea = new Map<number, Zone>();
@@ -67,9 +86,10 @@ function buildZones(encounters: Encounter[]): Zone[] {
  * Le living dex lieu par lieu, dans l'ordre du jeu : ce qu'il reste à attraper à chaque arrêt. Un clic montre le
  * Pokémon dans le panneau, ou le coche sur place en « Coche rapide » ; le rond d'une carte la coche toujours.
  */
-export function LivingDexRoute({ entries, captured, route, hideDone, coverageNote, selectedId, quick, wording, onPick, onToggle }: Props) {
-  const stops = buildStops(entries, route);
-  const offRoute = entries.filter((entry) => entry.locations.length === 0 && !captured.has(entry.species.id));
+export function LivingDexRoute({ entries, captured, route, hideDone, methods, coverageNote, selectedId, quick, wording, onPick, onToggle }: Props) {
+  const stops = buildStops(methods.size === 0 ? entries : filterByMethods(entries, methods), route);
+  // Les Pokémon sans lieu (œuf, cadeau, évolution) n'ont pas de méthode : masqués dès qu'on filtre par méthode.
+  const offRoute = methods.size > 0 ? [] : entries.filter((entry) => entry.locations.length === 0 && !captured.has(entry.species.id));
   if (stops.length === 0 && offRoute.length === 0) return <p className="text-ink-2">Aucun Pokémon ne correspond.</p>;
 
   // Prochain arrêt : le premier lieu où il reste à attraper ; la région s'affiche quand elle change.

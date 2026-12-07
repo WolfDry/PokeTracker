@@ -63,6 +63,8 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
   const page = shiny ? "shiny" : "captures";
   const storedView = useLivingDexStore((state) => state.views[page]);
   const storeView = useLivingDexStore((state) => state.setView);
+  const storedMethods = useLivingDexStore((state) => state.routeMethods);
+  const setRouteMethods = useLivingDexStore((state) => state.setRouteMethods);
   // Pas d'itinéraire au shiny dex ni sans lieux de rencontre (National, jeux sans données) : on retombe sur la mosaïque.
   const hasRoute = !readOnly && !shiny && entries.some((entry) => entry.locations.length > 0);
   const view: LivingDexView = storedView === "itineraire" && !hasRoute ? "mosaique" : storedView;
@@ -124,6 +126,24 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
     if (next === "boites") setBoxStart(clampBox(Math.floor(selectedIndex / BOX_SIZE)));
   };
   const step = (delta: number) => setSelectedId(entries[(selectedIndex + delta + total) % total].species.id);
+
+  // Méthodes de rencontre du Pokédex dans ce jeu, avec le nombre de Pokémon manquants qu'on trouve par chacune.
+  const routeMethods = useMemo(() => {
+    const bySlug = new Map<string, { slug: string; name: string; order: number; species: Set<number> }>();
+    for (const entry of entries)
+      for (const location of entry.locations)
+        for (const area of location.areas)
+          for (const rate of area.rates) {
+            const method = bySlug.get(rate.methodSlug) ?? { slug: rate.methodSlug, name: rate.method, order: rate.order, species: new Set() };
+            method.species.add(entry.species.id);
+            bySlug.set(rate.methodSlug, method);
+          }
+    return [...bySlug.values()].sort((a, b) => a.order - b.order);
+  }, [entries]);
+  // Choix mémorisé pour tous les jeux : on ne garde que les méthodes présentes ici ; aucune = toutes.
+  const activeMethods = new Set(storedMethods.filter((slug) => routeMethods.some((method) => method.slug === slug)));
+  const toggleMethod = (slug: string) =>
+    setRouteMethods(activeMethods.has(slug) ? [...activeMethods].filter((s) => s !== slug) : [...activeMethods, slug]);
 
   const filters: { id: Filter; label: string; count: number }[] = [
     { id: "all", label: "Tous", count: total },
@@ -224,6 +244,29 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
             )}
           </div>
         </div>
+        {view === "itineraire" && routeMethods.length > 1 && (
+          <div role="group" aria-label="Méthodes de rencontre" className="flex flex-wrap gap-2">
+            <button type="button" className={chip(activeMethods.size === 0)} aria-pressed={activeMethods.size === 0} onClick={() => setRouteMethods([])}>
+              Toutes les méthodes
+            </button>
+            {routeMethods.map((method) => {
+              const missing = [...method.species].filter((id) => !captures.captured.has(id)).length;
+              const active = activeMethods.has(method.slug);
+              return (
+                <button
+                  key={method.slug}
+                  type="button"
+                  className={chip(active)}
+                  aria-pressed={active}
+                  onClick={() => toggleMethod(method.slug)}
+                  title={`${missing} Pokémon à attraper par cette méthode`}
+                >
+                  {method.name} <span className={chipCount(active)}>{missing}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
         {(captures.error ?? formCaptures.error) && (
           <p role="alert" className="t-small text-danger">
             {captures.error ?? formCaptures.error}
@@ -270,6 +313,7 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
               captured={captures.captured}
               route={route}
               hideDone={hideDone}
+              methods={activeMethods}
               coverageNote={coverageNote}
               selectedId={selected?.species.id}
               quick={quick && !readOnly}
