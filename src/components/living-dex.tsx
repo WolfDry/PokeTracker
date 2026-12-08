@@ -5,7 +5,16 @@ import { BoxesIcon, CheckIcon, EyeIcon, EyeOffIcon, MosaicIcon, RouteIcon, Searc
 import { LivingDexBoxes } from "@/components/living-dex-boxes";
 import { LivingDexPanel } from "@/components/living-dex-panel";
 import { LivingDexRoute } from "@/components/living-dex-route";
-import { BOX_SIZE, type ChecklistEntry, pickLabel, type RouteLocation, WORDING, type Wording } from "@/components/living-dex-shared";
+import {
+  BOX_SIZE,
+  type ChecklistEntry,
+  pickLabel,
+  type RouteLocation,
+  type RouteTeam,
+  teamMarks,
+  WORDING,
+  type Wording,
+} from "@/components/living-dex-shared";
 import { DexSprite, FormsBadge } from "@/components/living-dex-sprite";
 import { chip, chipCount, dexNumber } from "@/components/ui";
 import { useCaptures, useFormCaptures } from "@/components/use-captures";
@@ -32,6 +41,8 @@ type Props = {
   shiny?: { gameSlug: string; meta: Record<number, ShinyDexMeta> };
   /** Groupes de starters du jeu (`starterChoices`) : l'itinéraire grise les starters non choisis. */
   starters?: number[][];
+  /** Équipes du jeu, la dernière modifiée en premier : l'itinéraire en suit une (choix mémorisé par jeu). */
+  teams?: RouteTeam[];
   /** Living dex : formes de chaque espèce sorties dans ce jeu, et celles déjà cochées (au National : dans un jeu). */
   forms?: { bySpecies: Record<number, CapturableForm[]>; captured: string[] };
 };
@@ -56,7 +67,7 @@ const normalize = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}
  * seulement). La recherche, les coches, la coche rapide, le Pokémon sélectionné et son panneau de détail sont
  * communs aux trois vues.
  */
-export function LivingDex({ versionId, title, entries, captured, coverageNote, caughtIn, route, shiny, forms, starters = [] }: Props) {
+export function LivingDex({ versionId, title, entries, captured, coverageNote, caughtIn, route, shiny, forms, starters = [], teams = [] }: Props) {
   const readOnly = versionId === null;
   const wording: Wording = shiny ? WORDING.shiny : WORDING.captures;
   const captures = useCaptures(versionId ?? 0, captured, shiny ? toggleShinyAction : undefined);
@@ -67,6 +78,12 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
   const storeView = useLivingDexStore((state) => state.setView);
   const storedMethods = useLivingDexStore((state) => state.routeMethods);
   const setRouteMethods = useLivingDexStore((state) => state.setRouteMethods);
+  const followedTeamId = useLivingDexStore((state) => (versionId === null ? undefined : state.followedTeams[versionId]));
+  const setFollowedTeam = useLivingDexStore((state) => state.setFollowedTeam);
+  // Équipe suivie : celle choisie pour ce jeu si elle existe encore, sinon la dernière modifiée.
+  const followedTeam = teams.find((team) => team.id === followedTeamId) ?? teams[0];
+  const marks = useMemo(() => teamMarks(followedTeam), [followedTeam]);
+  const [teamOnly, setTeamOnly] = useState(false);
   // Pas d'itinéraire au shiny dex ni sans lieux de rencontre (National, jeux sans données) : on retombe sur la mosaïque.
   const hasRoute = !readOnly && !shiny && entries.some((entry) => entry.locations.length > 0);
   const view: LivingDexView = storedView === "itineraire" && !hasRoute ? "mosaique" : storedView;
@@ -246,6 +263,39 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
             )}
           </div>
         </div>
+        {view === "itineraire" && followedTeam && (
+          <div role="group" aria-label="Équipe suivie" className="flex flex-wrap items-center gap-2">
+            {teams.length > 1 ? (
+              <label className="flex items-center gap-2 text-sm text-ink-2">
+                Équipe suivie
+                <select
+                  value={followedTeam.id}
+                  onChange={(event) => versionId !== null && setFollowedTeam(versionId, event.target.value)}
+                  className="h-10 rounded-full border border-line-strong bg-surface px-3 text-sm font-semibold text-ink field-focus"
+                >
+                  {teams.map((team) => (
+                    <option key={team.id} value={team.id}>
+                      {team.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <span className="text-sm text-ink-2">
+                Équipe suivie : <b className="font-semibold text-ink">{followedTeam.name}</b>
+              </span>
+            )}
+            <button
+              type="button"
+              className={chip(teamOnly)}
+              aria-pressed={teamOnly}
+              onClick={() => setTeamOnly(!teamOnly)}
+              title="Seulement les membres de l'équipe et leurs pré-évolutions"
+            >
+              Mon équipe <span className={chipCount(teamOnly)}>{entries.filter((entry) => marks.has(entry.species.id) && !captures.captured.has(entry.species.id)).length}</span>
+            </button>
+          </div>
+        )}
         {view === "itineraire" && routeMethods.length > 1 && (
           <div role="group" aria-label="Méthodes de rencontre" className="flex flex-wrap gap-2">
             <button type="button" className={chip(activeMethods.size === 0)} aria-pressed={activeMethods.size === 0} onClick={() => setRouteMethods([])}>
@@ -317,6 +367,11 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
               hideDone={hideDone}
               methods={activeMethods}
               starters={starters}
+              team={marks}
+              teamOnly={teamOnly && Boolean(followedTeam)}
+              onCatchFor={(member) => {
+                if (!readOnly && !captures.captured.has(member.speciesId)) captures.toggle(member.speciesId, member.pokemonId);
+              }}
               coverageNote={coverageNote}
               selectedId={selected?.species.id}
               quick={quick && !readOnly}

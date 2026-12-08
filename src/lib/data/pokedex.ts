@@ -145,3 +145,23 @@ export async function getPokemonSpecies(pokemonIds: number[]): Promise<[number, 
   const rows = await prisma.pokemon.findMany({ where: { id: { in: pokemonIds } }, select: { id: true, speciesId: true } });
   return rows.map((row) => [row.id, row.speciesId]);
 }
+
+/** Membre d'équipe vu par l'itinéraire : son espèce et ses pré-évolutions (Pikachu → Pichu), du plus proche au plus lointain. */
+export type TeamLineage = { pokemonId: number; speciesId: number; nameFr: string; preEvolutions: number[] };
+
+/** Espèce, nom et pré-évolutions de chaque forme d'une équipe. */
+export async function getTeamLineages(pokemonIds: number[]): Promise<TeamLineage[]> {
+  cacheLife("max");
+  cacheTag("reference");
+
+  const [pokemons, species] = await Promise.all([
+    prisma.pokemon.findMany({ where: { id: { in: pokemonIds } }, select: { id: true, speciesId: true, species: { select: { nameFr: true } } } }),
+    prisma.species.findMany({ where: { evolvesFromSpeciesId: { not: null } }, select: { id: true, evolvesFromSpeciesId: true } }),
+  ]);
+  const parent = new Map(species.map((s) => [s.id, s.evolvesFromSpeciesId!]));
+  return pokemons.map((pokemon) => {
+    const preEvolutions: number[] = [];
+    for (let id = parent.get(pokemon.speciesId); id !== undefined && !preEvolutions.includes(id); id = parent.get(id)) preEvolutions.push(id);
+    return { pokemonId: pokemon.id, speciesId: pokemon.speciesId, nameFr: pokemon.species.nameFr, preEvolutions };
+  });
+}

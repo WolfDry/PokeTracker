@@ -1,9 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import { CheckIcon } from "@/components/icons";
-import { type ChecklistEntry, formatLevel, formatRates, pickLabel, unchosenStarters, type RouteLocation, toggleLabel, type Wording } from "@/components/living-dex-shared";
+import {
+  type ChecklistEntry,
+  formatLevel,
+  formatRates,
+  pickLabel,
+  type RouteLocation,
+  type RouteTeam,
+  type TeamMark,
+  toggleLabel,
+  unchosenStarters,
+  type Wording,
+} from "@/components/living-dex-shared";
 import { PokemonSprite } from "@/components/pokemon-sprite";
 import { spriteBox } from "@/components/ui";
 import type { SpeciesArea, SpeciesLocation } from "@/lib/data/encounters";
@@ -19,6 +30,12 @@ type Props = {
   methods: Set<string>;
   /** Groupes de starters du jeu : un starter attrapé grise les autres de son groupe. */
   starters: number[][];
+  /** Équipe suivie : ses membres et leurs pré-évolutions, repérés par un badge (`teamMarks`). */
+  team: Map<number, TeamMark>;
+  /** Filtre « Mon équipe » : seulement les membres de l'équipe et leurs pré-évolutions. */
+  teamOnly: boolean;
+  /** Coche un membre de l'équipe depuis la carte d'une de ses pré-évolutions (Pichu attrapé → Pikachu coché). */
+  onCatchFor: (member: RouteTeam["members"][number]) => void;
   coverageNote: string | null;
   selectedId: number | undefined;
   /** « Coche rapide » : un clic coche le Pokémon au lieu de l'afficher dans le panneau. */
@@ -88,7 +105,34 @@ function buildZones(encounters: Encounter[]): Zone[] {
  * Le living dex lieu par lieu, dans l'ordre du jeu : ce qu'il reste à attraper à chaque arrêt. Un clic montre le
  * Pokémon dans le panneau, ou le coche sur place en « Coche rapide » ; le rond d'une carte la coche toujours.
  */
-export function LivingDexRoute({ entries, captured, route, hideDone, methods, starters, coverageNote, selectedId, quick, wording, onPick, onToggle }: Props) {
+export function LivingDexRoute(props: Props) {
+  const { captured, team, onCatchFor } = props;
+  return (
+    <TeamContext value={{ marks: team, captured, onCatchFor }}>
+      <RouteStops {...props} entries={props.teamOnly ? props.entries.filter((entry) => team.has(entry.species.id)) : props.entries} />
+    </TeamContext>
+  );
+}
+
+/** Équipe suivie, lue par les cartes sans passer par chaque niveau de l'itinéraire. */
+const TeamContext = createContext<{ marks: Map<number, TeamMark>; captured: Set<number>; onCatchFor: Props["onCatchFor"] }>({
+  marks: new Map(),
+  captured: new Set(),
+  onCatchFor: () => {},
+});
+
+/** Badge « Équipe » d'un lieu ou d'une sous-zone qui a un membre de l'équipe (ou une pré-évolution) à attraper. */
+function TeamBadge({ speciesIds }: { speciesIds: number[] }) {
+  const { marks } = useContext(TeamContext);
+  if (!speciesIds.some((id) => marks.has(id))) return null;
+  return (
+    <span className="inline-flex h-6 items-center self-center rounded-full border border-game px-2.5 text-xs font-bold text-game" title="Un membre de ton équipe, ou une de ses pré-évolutions, s'attrape ici">
+      Équipe
+    </span>
+  );
+}
+
+function RouteStops({ entries, captured, route, hideDone, methods, starters, coverageNote, selectedId, quick, wording, onPick, onToggle }: Props) {
   const stops = buildStops(methods.size === 0 ? entries : filterByMethods(entries, methods), route);
   // Les Pokémon sans lieu (œuf, cadeau, évolution) n'ont pas de méthode : masqués dès qu'on filtre par méthode.
   const offRoute = methods.size > 0 ? [] : entries.filter((entry) => entry.locations.length === 0 && !captured.has(entry.species.id));
@@ -150,6 +194,7 @@ export function LivingDexRoute({ entries, captured, route, hideDone, methods, st
                 {isNext && (
                   <span className="inline-flex h-6 items-center self-center rounded-full bg-game px-2.5 text-xs font-bold text-on-game">Prochain arrêt</span>
                 )}
+                <TeamBadge speciesIds={missing.map(({ entry }) => entry.species.id)} />
                 <span className="text-[13px] text-ink-2">
                   {done
                     ? "Tout est attrapé"
@@ -265,6 +310,9 @@ function ZoneHeader({ zone, captured, unchosen }: Pick<ZoneProps, "zone" | "capt
     <div className="flex flex-wrap items-baseline gap-x-2">
       <h4 className="text-sm font-bold">{zone.area.label ?? "Zone principale"}</h4>
       <span className="text-xs text-ink-2">{missing === 0 ? "Tout est attrapé" : `${missing} à attraper`}</span>
+      <TeamBadge
+        speciesIds={zone.encounters.filter(({ entry, area }) => isToCatch(entry, area, captured, unchosen)).map(({ entry }) => entry.species.id)}
+      />
     </div>
   );
 }
@@ -357,9 +405,11 @@ function MissingCard({
   onPick: () => void;
   onToggle: () => void;
 }) {
+  const { marks, captured, onCatchFor } = useContext(TeamContext);
+  const mark = marks.get(entry.species.id);
   return (
     <div
-      className={`flex w-full min-w-0 items-center rounded-2xl border bg-surface pr-1 transition-colors ${muted ? "opacity-50" : ""} ${
+      className={`flex w-full min-w-0 flex-wrap items-center rounded-2xl border bg-surface pr-1 transition-colors ${muted ? "opacity-50" : ""} ${
         selected ? "border-game ring-1 ring-game ring-inset" : "border-line hover:border-line-strong"
       }`}
     >
@@ -370,11 +420,15 @@ function MissingCard({
         aria-label={pickLabel(entry.species.nameFr, false, quick, wording)}
         className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-l-2xl py-2 pl-2 text-left"
       >
-        <span className={`${spriteBox} size-12 rounded-[14px]`}>
+        <span className={`${spriteBox} relative size-12 rounded-[14px]`}>
           <PokemonSprite pokemonId={entry.species.pokemonId} fallbackId={entry.species.id} alt="" size={48} className="size-[42px] object-contain" />
+          {mark && <span aria-hidden className="absolute -top-1 -right-1 size-3 rounded-full bg-game ring-2 ring-surface" />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-sm leading-5 font-bold">{entry.species.nameFr}</span>
+          <span className="text-sm leading-5 font-bold">
+            {entry.species.nameFr}
+            {mark?.member && <span className="ml-1.5 text-xs font-semibold text-game">Équipe</span>}
+          </span>
           {/* Deux lignes au plus : les taux qui dépendent de l'heure ou de la saison sont longs ; le texte entier au survol. */}
           <span className="line-clamp-2 text-xs text-ink-2" title={detail}>
             {detail}
@@ -396,6 +450,28 @@ function MissingCard({
           <CheckIcon size={12} strokeWidth={3} className="opacity-0 transition-opacity group-hover:opacity-100" />
         </span>
       </button>
+      {/* Pré-évolution d'un membre : l'attraper pour l'équipe coche le membre (Pichu → Pikachu), pas elle-même. */}
+      {mark && mark.targets.length > 0 && (
+        <div className="flex w-full flex-wrap gap-1.5 px-2 pb-2">
+          {mark.targets.map((member) =>
+            captured.has(member.speciesId) ? (
+              <span key={member.speciesId} className="inline-flex h-7 items-center gap-1 rounded-full bg-surface-2 px-2.5 text-xs text-ink-2">
+                <CheckIcon size={12} strokeWidth={3} /> {member.nameFr} de l&apos;équipe attrapé
+              </span>
+            ) : (
+              <button
+                key={member.speciesId}
+                type="button"
+                onClick={() => onCatchFor(member)}
+                title={`Attrapé pour l'équipe : coche ${member.nameFr} (${entry.species.nameFr} reste à cocher pour le living dex)`}
+                className="inline-flex h-7 items-center rounded-full border border-game px-2.5 text-xs font-bold text-game transition-colors hover:bg-game hover:text-on-game"
+              >
+                Pour l&apos;équipe : cocher {member.nameFr}
+              </button>
+            ),
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -13,6 +13,9 @@ type LivingDexStore = {
   /** Itinéraire : méthodes de rencontre affichées (slugs PokeAPI : walk, surf, old-rod…) ; vide = toutes. */
   routeMethods: string[];
   setRouteMethods: (methods: string[]) => void;
+  /** Itinéraire : équipe suivie par jeu (id de version → id d'équipe) ; absente = la dernière modifiée. */
+  followedTeams: Record<number, string>;
+  setFollowedTeam: (versionId: number, teamId: string) => void;
 };
 
 // Même schéma que les autres stores : mémorisé dans le navigateur, relu après l'hydratation (`skipHydration`)
@@ -24,20 +27,22 @@ export const useLivingDexStore = create<LivingDexStore>()(
       setView: (page, view) => set((state) => ({ views: { ...state.views, [page]: view } })),
       routeMethods: [],
       setRouteMethods: (routeMethods) => set({ routeMethods }),
+      followedTeams: {},
+      setFollowedTeam: (versionId, teamId) => set((state) => ({ followedTeams: { ...state.followedTeams, [versionId]: teamId } })),
     }),
     {
       name: "poketracker:living-dex",
       version: 2,
       skipHydration: true,
-      // `routeMethods` absent d'un état enregistré avant lui : la fusion garde la valeur par défaut (toutes).
-      partialize: (state) => ({ views: state.views, routeMethods: state.routeMethods }),
+      // `routeMethods` et `followedTeams` absents d'un état enregistré avant eux : la fusion garde les valeurs par défaut.
+      partialize: (state) => ({ views: state.views, routeMethods: state.routeMethods, followedTeams: state.followedTeams }),
       // v1 : une seule vue, celle du living dex.
       migrate: (persisted, version) => {
         if (version < 2) {
           const view = (persisted as { view?: LivingDexView } | null)?.view ?? "mosaique";
           return { views: { captures: view, shiny: "mosaique" } };
         }
-        return persisted as Pick<LivingDexStore, "views" | "routeMethods">;
+        return persisted as Pick<LivingDexStore, "views" | "routeMethods" | "followedTeams">;
       },
     },
   ),

@@ -23,6 +23,30 @@ export function unchosenStarters(groups: number[][], captured: Set<number>): Set
   return unchosen;
 }
 
+/** Équipe du jeu que l'itinéraire peut suivre : ses membres avec leurs pré-évolutions (`getTeamLineages`). */
+export type RouteTeam = {
+  id: string;
+  name: string;
+  members: { pokemonId: number; speciesId: number; nameFr: string; preEvolutions: number[] }[];
+};
+
+/** Lien d'une espèce avec l'équipe suivie : membre lui-même, et/ou pré-évolution des membres `targets`. */
+export type TeamMark = { member: boolean; targets: RouteTeam["members"] };
+
+/** Espèces de l'équipe et leurs pré-évolutions (Pichu → Pikachu), pour les repérer dans l'itinéraire. */
+export function teamMarks(team: RouteTeam | undefined): Map<number, TeamMark> {
+  const marks = new Map<number, TeamMark>();
+  const mark = (id: number) => marks.get(id) ?? marks.set(id, { member: false, targets: [] }).get(id)!;
+  for (const member of team?.members ?? []) {
+    mark(member.speciesId).member = true;
+    for (const id of member.preEvolutions) {
+      const targets = mark(id).targets;
+      if (!targets.some((t) => t.speciesId === member.speciesId)) targets.push(member);
+    }
+  }
+  return marks;
+}
+
 /** Pokémon par boîte, comme dans le PC des jeux. */
 export const BOX_SIZE = 30;
 
