@@ -79,14 +79,18 @@ export const formatLevel = (min: number, max: number) => (min === max ? `Niv. ${
 
 /**
  * Taux d'une zone, méthode par méthode : « Hautes herbes 45 % », « Hautes herbes 20 % (Matin / Jour), 10 % (Nuit) ».
- * Un taux de 100 % sans condition (cadeau, Pokémon fixe) n'apporte rien : seule la méthode s'affiche.
+ * Un taux de 100 % sans condition n'apporte rien pour une rencontre unique (cadeau, Pokémon fixe) : seule la méthode
+ * s'affiche. Pour une rencontre sauvage (herbes mouvantes : que des Nanméouïe), le 100 % reste utile.
  */
+/** Rencontres uniques, où un taux n'a pas de sens : cadeau, œuf, échange, Pokémon fixe, Pokéflûte, Carapuce à O. */
+const ONE_OFF_METHODS = new Set(["gift", "gift-egg", "npc-trade", "static", "only-one", "pokeflute", "squirt-bottle"]);
+
 export function formatRates(rates: MethodRate[]): string {
   const byMethod = new Map<string, MethodRate[]>();
   for (const rate of rates) byMethod.set(rate.method, [...(byMethod.get(rate.method) ?? []), rate]);
   return [...byMethod.entries()]
     .map(([method, list]) => {
-      if (list.length === 1 && list[0].when === null) return list[0].rate === 100 ? method : `${method} ${list[0].rate} %`;
+      if (list.length === 1 && list[0].when === null) return list[0].rate === 100 && ONE_OFF_METHODS.has(list[0].methodSlug) ? method : `${method} ${list[0].rate} %`;
       return `${method} ${list.map(({ rate, when }) => `${rate} %${when ? ` (${when})` : ""}`).join(", ")}`;
     })
     .join(" · ");

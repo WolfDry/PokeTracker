@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "@/components/icons";
 import { BOX_SIZE, type ChecklistEntry, formatLevel, formatRates, roundButton, type Wording } from "@/components/living-dex-shared";
 import { DexSprite } from "@/components/living-dex-sprite";
@@ -36,6 +36,8 @@ type Props = {
   onToggleForm?: (form: string) => void;
   onToggle: () => void;
   onStep: (delta: number) => void;
+  /** Living dex : un lieu du panneau mène à son arrêt dans l'itinéraire ; sans, les lieux ne sont pas cliquables (shiny dex). */
+  onGoToLocation?: (locationId: number) => void;
   /** Mobile : tiroir ouvert au choix d'un Pokémon. Dès `lg`, le panneau est toujours là, collé à droite. */
   open: boolean;
   onClose: () => void;
@@ -57,12 +59,16 @@ export function LivingDexPanel({
   onToggleForm,
   onToggle,
   onStep,
+  onGoToLocation,
   open,
   onClose,
 }: Props) {
   const { species } = entry;
   const rank = (id: number) => ranks.get(id) ?? ranks.size;
   const locations = [...entry.locations].sort((a, b) => rank(a.id) - rank(b.id));
+  // « + N autres lieux » déplie la liste sur place, pour ce Pokémon seulement.
+  const [expandedFor, setExpandedFor] = useState<number | null>(null);
+  const expanded = expandedFor === species.id;
   const extra = locations.length - MAX_LOCATIONS;
   const count = shiny?.meta?.count ?? 0;
   const hunt = shiny?.meta?.hunt ?? null;
@@ -82,7 +88,7 @@ export function LivingDexPanel({
       {open && <div aria-hidden className="fixed inset-0 z-30 bg-scrim lg:hidden" onClick={onClose} />}
       <aside
         aria-label="Pokémon sélectionné"
-        className={`flex-col gap-3.5 rounded-3xl border border-line bg-surface p-5 lg:sticky lg:top-24 lg:flex lg:min-w-0 lg:flex-[1_1_320px] ${open
+        className={`flex-col gap-3.5 rounded-3xl border border-line bg-surface p-5 lg:sticky lg:top-24 lg:flex lg:max-h-[calc(100dvh-7rem)] lg:min-w-0 lg:flex-[1_1_320px] lg:overflow-y-auto ${open
           ? "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:mx-auto max-lg:flex max-lg:max-h-[85dvh] max-lg:max-w-xl max-lg:overflow-y-auto max-lg:rounded-b-none max-lg:pb-[max(env(safe-area-inset-bottom),20px)]"
           : "hidden"
           }`}
@@ -147,7 +153,8 @@ export function LivingDexPanel({
           <FormsGrid speciesName={species.nameFr} forms={forms} captured={capturedForms ?? new Set()} readOnly={readOnly} onToggle={onToggleForm} />
         )}
 
-        <div className="border-t border-line pt-3.5">
+        {/* Dès `lg`, le panneau tient dans l'écran : seule la liste des lieux défile (le reste garde sa taille). */}
+        <div className="flex flex-col border-t border-line pt-3.5 lg:min-h-40">
           <p className="mb-1.5 t-caption font-bold">{readOnly ? wording.caughtIn : "Où le trouver"}</p>
           {readOnly ? (
             <p className="t-small text-ink-2">{caught ? (caughtIn?.join(", ") ?? "—") : wording.notYet}</p>
@@ -161,10 +168,13 @@ export function LivingDexPanel({
             </p>
           ) : (
             <>
-              <ul>
-                {locations.slice(0, MAX_LOCATIONS).map((location) => (
+              <ul className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
+                {(expanded ? locations : locations.slice(0, MAX_LOCATIONS)).map((location) => (
                   <li key={location.id}>
-                    <Link href={`/rencontres/${location.versionSlug}/${location.slug}`} className="group flex items-center gap-3 py-1.5">
+                    <LocationRow
+                      onClick={onGoToLocation && (() => onGoToLocation(location.id))}
+                      label={`Voir ${location.nameFr} dans l'itinéraire`}
+                    >
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="text-sm leading-5 font-semibold group-hover:underline">{location.nameFr}</span>
                         {/* Un lieu en une zone : ses taux sur une ligne ; sinon une ligne par sous-zone, avec ses niveaux. */}
@@ -186,14 +196,19 @@ export function LivingDexPanel({
                           {formatLevel(location.minLevel, location.maxLevel)}
                         </span>
                       )}
-                    </Link>
+                    </LocationRow>
                   </li>
                 ))}
               </ul>
               {extra > 0 && (
-                <Link href={`/pokemon/${species.id}`} className={`${textLink} mt-1 inline-block t-small text-ink-2`}>
-                  + {extra} autre{extra > 1 ? "s" : ""} lieu{extra > 1 ? "x" : ""} · voir la fiche
-                </Link>
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() => setExpandedFor(expanded ? null : species.id)}
+                  className={`${textLink} mt-1 inline-block t-small text-ink-2`}
+                >
+                  {expanded ? "Moins de lieux" : `+ ${extra} autre${extra > 1 ? "s" : ""} lieu${extra > 1 ? "x" : ""}`}
+                </button>
               )}
             </>
           )}
@@ -278,5 +293,16 @@ function FormsGrid({
         })}
       </ul>
     </div>
+  );
+}
+
+/** Ligne d'un lieu : un bouton vers son arrêt dans l'itinéraire, ou un simple bloc s'il n'y a pas d'itinéraire. */
+function LocationRow({ onClick, label, children }: { onClick?: () => void; label: string; children: ReactNode }) {
+  const className = "flex w-full items-center gap-3 py-1.5 text-left";
+  if (!onClick) return <div className={className}>{children}</div>;
+  return (
+    <button type="button" onClick={onClick} title={label} className={`group ${className}`}>
+      {children}
+    </button>
   );
 }

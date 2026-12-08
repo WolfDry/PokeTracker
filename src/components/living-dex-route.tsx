@@ -176,7 +176,7 @@ function RouteStops({ entries, captured, route, hideDone, methods, starters, cov
               <p className="pb-3 t-caption font-bold text-ink-3">{regionLabel}</p>
             </li>
           ),
-          <li key={location.id} className="flex gap-4">
+          <li key={location.id} id={`lieu-${location.id}`} className="flex scroll-mt-24 gap-4">
             <RouteRail
               dot={
                 <span

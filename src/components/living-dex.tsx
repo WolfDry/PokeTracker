@@ -1,6 +1,6 @@
 "use client";
 
-import { type ComponentType, useMemo, useState } from "react";
+import { type ComponentType, useEffect, useMemo, useRef, useState } from "react";
 import { BoxesIcon, CheckIcon, EyeIcon, EyeOffIcon, MosaicIcon, RouteIcon, SearchIcon, StarIcon } from "@/components/icons";
 import { LivingDexBoxes } from "@/components/living-dex-boxes";
 import { LivingDexPanel } from "@/components/living-dex-panel";
@@ -144,6 +144,27 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
     setSheetOpen(false);
     if (next === "boites") setBoxStart(clampBox(Math.floor(selectedIndex / BOX_SIZE)));
   };
+  // Lieu du panneau → son arrêt dans l'itinéraire : on retire ce qui pourrait le masquer, puis on y défile au rendu.
+  const scrollTarget = useRef<number | null>(null);
+  const goToLocation = (locationId: number) => {
+    const location = selected?.locations.find((l) => l.id === locationId);
+    setQuery("");
+    setTeamOnly(false);
+    if (activeMethods.size > 0 && !location?.areas.some((area) => area.rates.some((rate) => activeMethods.has(rate.methodSlug)))) setRouteMethods([]);
+    if (view !== "itineraire") changeView("itineraire");
+    setSheetOpen(false);
+    scrollTarget.current = locationId;
+    // Déjà dans l'itinéraire sans filtre à retirer, rien ne change : pas de nouveau rendu, on défile tout de suite.
+    requestAnimationFrame(scrollToTarget);
+  };
+  const scrollToTarget = () => {
+    const element = scrollTarget.current === null ? null : document.getElementById(`lieu-${scrollTarget.current}`);
+    if (!element) return;
+    element.scrollIntoView({ behavior: "smooth", block: "start" });
+    scrollTarget.current = null;
+  };
+  // Après un rendu (vue ou filtres changés) : le lieu demandé est maintenant affiché.
+  useEffect(scrollToTarget);
   const step = (delta: number) => setSelectedId(entries[(selectedIndex + delta + total) % total].species.id);
 
   // Méthodes de rencontre du Pokédex dans ce jeu, avec le nombre de Pokémon manquants qu'on trouve par chacune.
@@ -399,6 +420,7 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
             }}
             onToggle={() => toggle(selected)}
             onStep={step}
+            onGoToLocation={hasRoute ? goToLocation : undefined}
             open={sheetOpen}
             onClose={() => setSheetOpen(false)}
           />
