@@ -17,6 +17,7 @@ import {
   type EncounterVersion,
   type LocationEncounterTable,
   type MethodRate,
+  type SlotCondition,
   summarizeRates,
 } from "@/lib/encounters";
 import { prisma } from "@/lib/prisma";
@@ -118,11 +119,26 @@ export async function getVersionSpeciesLocations(versionId: number): Promise<Rec
       pokemon: { select: { speciesId: true } },
       rarity: true,
       method: { select: { slug: true, nameFr: true, order: true } },
-      conditions: { select: { conditionValue: { select: { id: true, nameFr: true } } } },
+      conditions: { select: { conditionValue: { select: { id: true, conditionId: true, nameFr: true, isDefault: true, condition: { select: { slug: true } } } } } },
       version: { select: { slug: true } },
       locationArea: { select: { id: true, slug: true, nameFr: true, location: { select: { id: true, slug: true, nameFr: true } } } },
     },
   });
+
+  type ConditionLink = (typeof encounters)[number]["conditions"][number];
+  const slotConditions = (links: ConditionLink[]): SlotCondition[] =>
+    links.map(({ conditionValue: { condition, ...value } }) => ({ ...value, conditionSlug: condition.slug }));
+
+  // Valeurs des conditions rencontrées par zone et par méthode, tous Pokémon confondus : « Le matin » ne s'affiche que
+  // si la zone a aussi des rencontres à d'autres heures.
+  const presentByArea = new Map<number, Map<string, SlotCondition[]>>();
+  for (const e of encounters) {
+    const byMethod = presentByArea.get(e.locationArea.id) ?? new Map<string, SlotCondition[]>();
+    const list = byMethod.get(e.method.slug) ?? [];
+    for (const value of slotConditions(e.conditions)) if (!list.some((v) => v.id === value.id)) list.push(value);
+    byMethod.set(e.method.slug, list);
+    presentByArea.set(e.locationArea.id, byMethod);
+  }
 
   type AreaAcc = Omit<SpeciesArea, "methods" | "rates"> & { methodOrder: Map<string, number>; slots: Map<string, AreaSlot> };
   type Acc = Omit<SpeciesLocation, "areas"> & { methodOrder: Map<string, number>; areas: Map<number, AreaAcc> };
@@ -153,7 +169,7 @@ export async function getVersionSpeciesLocations(versionId: number): Promise<Rec
       maxLevel: e.maxLevel,
     };
     // Plusieurs slots pour la même méthode et les mêmes conditions (Chenipotte 20 + 10 + 10 + 5) : on cumule.
-    const values = e.conditions.map((c) => c.conditionValue).sort((a, b) => a.id - b.id);
+    const values = slotConditions(e.conditions).sort((a, b) => a.id - b.id);
     const slotKey = `${e.method.nameFr}|${values.map((v) => v.id).join(".")}`;
     const slot = area.slots.get(slotKey) ?? { methodSlug: e.method.slug, method: e.method.nameFr, order: e.method.order, values, rate: 0 };
     slot.rate += e.rarity;
@@ -181,7 +197,7 @@ export async function getVersionSpeciesLocations(versionId: number): Promise<Rec
           .map(({ methodOrder: areaMethods, slots, ...area }) => ({
             ...area,
             methods: sortedMethods(areaMethods),
-            rates: summarizeRates([...slots.values()]),
+            rates: summarizeRates([...slots.values()], presentByArea.get(area.id) ?? new Map()),
           })),
       }));
   }
