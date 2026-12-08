@@ -8,6 +8,7 @@ import { getCapturedForms, getCapturedSpeciesIds, getNationalCaptures, getNation
 import { getCapturableForms, getVersionFormOrders } from "@/lib/data/forms";
 import { getGame } from "@/lib/data/games";
 import { getPokedexBySlug } from "@/lib/data/pokedex";
+import { getStarterChoices } from "@/lib/data/starters";
 import { type CapturableForm, formsInGame } from "@/lib/forms";
 import { requireUser } from "@/lib/session";
 import { DexChips, loadGameDex, loadGameRoute } from "../game-dex";
@@ -35,12 +36,13 @@ export default async function Page({ params, searchParams }: PageProps<"/jeu/[sl
 async function VersionDex({ slug, searchParams }: { slug: string; searchParams: PageProps<"/jeu/[slug]/captures">["searchParams"] }) {
   const user = await requireUser(`/jeu/${slug}/captures`);
   const { version, pokedexes, current, title, entries, coverageNote } = await loadGameDex(slug, searchParams);
-  const [captured, route, allForms, orders, capturedForms] = await Promise.all([
+  const [captured, route, allForms, orders, capturedForms, starters] = await Promise.all([
     getCapturedSpeciesIds(user.id, version.id),
     loadGameRoute(slug),
     getCapturableForms(),
     getVersionFormOrders(),
     getCapturedForms(user.id, version.id),
+    getStarterChoices(version.versionGroupId),
   ]);
   // Formes des espèces de ce Pokédex déjà sorties dans le jeu (pas de Prismillon Blizzard avant X et Y).
   const bySpecies: Record<number, CapturableForm[]> = {};
@@ -61,6 +63,7 @@ async function VersionDex({ slug, searchParams }: { slug: string; searchParams: 
         captured={captured}
         coverageNote={coverageNote}
         route={route}
+        starters={starters}
         forms={{ bySpecies, captured: capturedForms }}
       />
     </div>

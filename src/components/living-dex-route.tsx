@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CheckIcon } from "@/components/icons";
-import { type ChecklistEntry, formatLevel, formatRates, pickLabel, type RouteLocation, toggleLabel, type Wording } from "@/components/living-dex-shared";
+import { type ChecklistEntry, formatLevel, formatRates, pickLabel, unchosenStarters, type RouteLocation, toggleLabel, type Wording } from "@/components/living-dex-shared";
 import { PokemonSprite } from "@/components/pokemon-sprite";
 import { spriteBox } from "@/components/ui";
 import type { SpeciesArea, SpeciesLocation } from "@/lib/data/encounters";
@@ -17,6 +17,8 @@ type Props = {
   hideDone: boolean;
   /** Méthodes de rencontre retenues (slugs) ; vide = toutes. */
   methods: Set<string>;
+  /** Groupes de starters du jeu : un starter attrapé grise les autres de son groupe. */
+  starters: number[][];
   coverageNote: string | null;
   selectedId: number | undefined;
   /** « Coche rapide » : un clic coche le Pokémon au lieu de l'afficher dans le panneau. */
@@ -86,15 +88,32 @@ function buildZones(encounters: Encounter[]): Zone[] {
  * Le living dex lieu par lieu, dans l'ordre du jeu : ce qu'il reste à attraper à chaque arrêt. Un clic montre le
  * Pokémon dans le panneau, ou le coche sur place en « Coche rapide » ; le rond d'une carte la coche toujours.
  */
-export function LivingDexRoute({ entries, captured, route, hideDone, methods, coverageNote, selectedId, quick, wording, onPick, onToggle }: Props) {
+export function LivingDexRoute({ entries, captured, route, hideDone, methods, starters, coverageNote, selectedId, quick, wording, onPick, onToggle }: Props) {
   const stops = buildStops(methods.size === 0 ? entries : filterByMethods(entries, methods), route);
   // Les Pokémon sans lieu (œuf, cadeau, évolution) n'ont pas de méthode : masqués dès qu'on filtre par méthode.
   const offRoute = methods.size > 0 ? [] : entries.filter((entry) => entry.locations.length === 0 && !captured.has(entry.species.id));
+  // Starters non choisis : grisés en fin de liste, ils ne comptent plus dans ce qu'il reste à attraper.
+  const unchosen = unchosenStarters(starters, captured);
+  const toCatch = (entry: ChecklistEntry) => !captured.has(entry.species.id) && !unchosen.has(entry.species.id);
+  // Dans un lieu, un starter non choisi ne sort de la liste que si on ne l'y obtient qu'en cadeau.
+  const toCatchAt = (entry: ChecklistEntry, location: SpeciesLocation) =>
+    !captured.has(entry.species.id) && !(unchosen.has(entry.species.id) && location.areas.every((area) => isGiftOnly(area)));
+  const offRouteToCatch = offRoute.filter(toCatch);
+  const offRouteUnchosen = offRoute.filter((entry) => unchosen.has(entry.species.id));
+  const starterIds = new Set(starters.flat());
+  // Starters grisés tant qu'il reste à attraper dans le groupe, comme les « Déjà attrapés » d'un lieu.
+  const offRouteShown = offRouteToCatch.length === 0 && hideDone ? [] : [...offRouteToCatch, ...offRouteUnchosen];
+  const offRouteDetail = (entry: ChecklistEntry) => {
+    if (unchosen.has(entry.species.id)) return "Starter non choisi";
+    if (starterIds.has(entry.species.id)) return "Starter au choix";
+    if (coverageNote) return "Lieu inconnu pour ce jeu";
+    return entry.species.evolvesFromNameFr ? `Évolution de ${entry.species.evolvesFromNameFr}` : "Œuf, cadeau, échange ou événement";
+  };
   if (stops.length === 0 && offRoute.length === 0) return <p className="text-ink-2">Aucun Pokémon ne correspond.</p>;
 
   // Prochain arrêt : le premier lieu où il reste à attraper ; la région s'affiche quand elle change.
   const views = stops.map((stop) => {
-    const missing = stop.encounters.filter(({ entry }) => !captured.has(entry.species.id));
+    const missing = stop.encounters.filter(({ entry, location }) => toCatchAt(entry, location));
     const caughtHere = stop.encounters.filter(({ entry }) => captured.has(entry.species.id));
     return { ...stop, missing, caughtHere, done: missing.length === 0 };
   });
@@ -142,6 +161,8 @@ export function LivingDexRoute({ entries, captured, route, hideDone, methods, co
                 <ZoneBody
                   zone={zones[0]}
                   captured={captured}
+                  unchosen={unchosen}
+                  starterIds={starterIds}
                   hideDone={hideDone}
                   selectedId={selectedId}
                   quick={quick}
@@ -153,13 +174,15 @@ export function LivingDexRoute({ entries, captured, route, hideDone, methods, co
                 !(done && hideDone) &&
                 // « Replier les lieux terminés » masque aussi les sous-zones terminées d'un lieu en cours.
                 zones
-                  .filter((zone) => !hideDone || zone.encounters.some(({ entry }) => !captured.has(entry.species.id)))
+                  .filter((zone) => !hideDone || zone.encounters.some(({ entry, area }) => isToCatch(entry, area, captured, unchosen)))
                   .map((zone) => (
                     <section key={zone.area.id} aria-label={zone.area.label ?? "Zone principale"} className="flex flex-col gap-2 border-l-2 border-line pl-3">
-                      <ZoneHeader zone={zone} captured={captured} />
+                      <ZoneHeader zone={zone} captured={captured} unchosen={unchosen} />
                       <ZoneBody
                         zone={zone}
                         captured={captured}
+                        unchosen={unchosen}
+                        starterIds={starterIds}
                         hideDone={hideDone}
                         selectedId={selectedId}
                         quick={quick}
@@ -175,28 +198,25 @@ export function LivingDexRoute({ entries, captured, route, hideDone, methods, co
         ];
       })}
 
-      {offRoute.length > 0 && (
+      {offRouteShown.length > 0 && (
         <li className="flex gap-4">
           <RouteRail dot={<span className="mt-1.5 size-3.5 shrink-0 rounded-[4px] border-2 border-dashed border-line-strong" />} last />
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             <div className="-mt-[3px] flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h3 className="font-display text-xl font-bold">{coverageNote ? "Sans lieu connu" : "Hors des hautes herbes"}</h3>
               <span className="text-[13px] text-ink-2">
-                {coverageNote ? `${offRoute.length} à attraper` : `${offRoute.length} par évolution, œuf, cadeau ou échange`}
+                {coverageNote
+                  ? `${offRouteToCatch.length} à attraper`
+                  : `${offRouteToCatch.length} par évolution, œuf, cadeau, échange ou starter`}
               </span>
             </div>
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2">
-              {offRoute.map((entry) => (
+              {offRouteShown.map((entry) => (
                 <li key={entry.species.id}>
                   <MissingCard
                     entry={entry}
-                    detail={
-                      coverageNote
-                        ? "Lieu inconnu pour ce jeu"
-                        : entry.species.evolvesFromNameFr
-                          ? `Évolution de ${entry.species.evolvesFromNameFr}`
-                          : "Œuf, cadeau, échange ou événement"
-                    }
+                    muted={unchosen.has(entry.species.id)}
+                    detail={offRouteDetail(entry)}
                     selected={entry.species.id === selectedId}
                     quick={quick}
                     wording={wording}
@@ -213,9 +233,23 @@ export function LivingDexRoute({ entries, captured, route, hideDone, methods, co
   );
 }
 
+/** Zone où l'espèce ne s'obtient qu'en cadeau (starter remis par le professeur, Pokémon offert…). */
+const isGiftOnly = (area: SpeciesArea) => area.rates.every((rate) => rate.methodSlug === "gift");
+
+/**
+ * Pokémon à attraper dans une zone : pas encore attrapé, et pas un starter non choisi qu'on ne peut y obtenir qu'en cadeau
+ * (un starter qu'on croise aussi à l'état sauvage reste à attraper là où on le croise).
+ */
+const isToCatch = (entry: ChecklistEntry, area: SpeciesArea, captured: Set<number>, unchosen: Set<number>) =>
+  !captured.has(entry.species.id) && !(unchosen.has(entry.species.id) && isGiftOnly(area));
+
 type ZoneProps = {
   zone: Zone;
   captured: Set<number>;
+  /** Starters non choisis : grisés après les Pokémon à attraper. */
+  unchosen: Set<number>;
+  /** Tous les starters du jeu : « Starter au choix » tant qu'aucun n'est pris. */
+  starterIds: Set<number>;
   hideDone: boolean;
   selectedId: number | undefined;
   quick: boolean;
@@ -225,8 +259,8 @@ type ZoneProps = {
 };
 
 /** Titre d'une sous-zone : son nom et ce qu'il reste à y attraper. */
-function ZoneHeader({ zone, captured }: Pick<ZoneProps, "zone" | "captured">) {
-  const missing = zone.encounters.filter(({ entry }) => !captured.has(entry.species.id)).length;
+function ZoneHeader({ zone, captured, unchosen }: Pick<ZoneProps, "zone" | "captured" | "unchosen">) {
+  const missing = zone.encounters.filter(({ entry, area }) => isToCatch(entry, area, captured, unchosen)).length;
   return (
     <div className="flex flex-wrap items-baseline gap-x-2">
       <h4 className="text-sm font-bold">{zone.area.label ?? "Zone principale"}</h4>
@@ -236,19 +270,25 @@ function ZoneHeader({ zone, captured }: Pick<ZoneProps, "zone" | "captured">) {
 }
 
 /** Pokémon d'une sous-zone : cartes de ceux à attraper, puis les ronds de ceux déjà attrapés. */
-function ZoneBody({ zone, captured, hideDone, selectedId, quick, wording, onPick, onToggle }: ZoneProps) {
-  const missing = zone.encounters.filter(({ entry }) => !captured.has(entry.species.id));
+function ZoneBody({ zone, captured, unchosen, starterIds, hideDone, selectedId, quick, wording, onPick, onToggle }: ZoneProps) {
+  const missing = zone.encounters.filter(({ entry, area }) => isToCatch(entry, area, captured, unchosen));
+  const muted = zone.encounters.filter(({ entry, area }) => !captured.has(entry.species.id) && !isToCatch(entry, area, captured, unchosen));
   const caughtHere = zone.encounters.filter(({ entry }) => captured.has(entry.species.id));
   const done = missing.length === 0;
   return (
     <>
-      {!done && (
+      {(!done || (muted.length > 0 && !hideDone)) && (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2">
-          {missing.map(({ entry, area }) => (
+          {[...missing, ...(done && hideDone ? [] : muted)].map(({ entry, area }) => (
             <li key={entry.species.id}>
               <MissingCard
                 entry={entry}
-                detail={`${formatRates(area.rates)} · ${formatLevel(area.minLevel, area.maxLevel)}`}
+                muted={!isToCatch(entry, area, captured, unchosen)}
+                detail={
+                  !isToCatch(entry, area, captured, unchosen)
+                    ? "Starter non choisi"
+                    : `${starterIds.has(entry.species.id) && isGiftOnly(area) ? "Starter au choix · " : ""}${formatRates(area.rates)} · ${formatLevel(area.minLevel, area.maxLevel)}`
+                }
                 selected={entry.species.id === selectedId}
                 quick={quick}
                 wording={wording}
@@ -300,6 +340,7 @@ function RouteRail({ dot, last = false }: { dot?: ReactNode; last?: boolean }) {
 function MissingCard({
   entry,
   detail,
+  muted = false,
   selected,
   quick,
   wording,
@@ -308,6 +349,8 @@ function MissingCard({
 }: {
   entry: ChecklistEntry;
   detail: string;
+  /** Starter non choisi : grisé, toujours cochable (échange, seconde partie…). */
+  muted?: boolean;
   selected: boolean;
   quick: boolean;
   wording: Wording;
@@ -316,7 +359,7 @@ function MissingCard({
 }) {
   return (
     <div
-      className={`flex w-full min-w-0 items-center rounded-2xl border bg-surface pr-1 transition-colors ${
+      className={`flex w-full min-w-0 items-center rounded-2xl border bg-surface pr-1 transition-colors ${muted ? "opacity-50" : ""} ${
         selected ? "border-game ring-1 ring-game ring-inset" : "border-line hover:border-line-strong"
       }`}
     >

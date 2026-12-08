@@ -10,6 +10,19 @@ export type ChecklistEntry = PokedexGridEntry & { locations: SpeciesLocation[] }
 /** Lieu du jeu dans l'ordre de progression, avec sa région : un arrêt possible de l'itinéraire. */
 export type RouteLocation = { id: number; region: string };
 
+/**
+ * Starters écartés : dans chaque groupe de starters du jeu (`starterChoices`), dès qu'un est attrapé, les autres
+ * non attrapés ne sont plus proposés (« starter non choisi »).
+ */
+export function unchosenStarters(groups: number[][], captured: Set<number>): Set<number> {
+  const unchosen = new Set<number>();
+  for (const group of groups) {
+    if (!group.some((id) => captured.has(id))) continue;
+    for (const id of group) if (!captured.has(id)) unchosen.add(id);
+  }
+  return unchosen;
+}
+
 /** Pokémon par boîte, comme dans le PC des jeux. */
 export const BOX_SIZE = 30;
 

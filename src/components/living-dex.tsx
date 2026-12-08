@@ -30,6 +30,8 @@ type Props = {
   route: RouteLocation[];
   /** Shiny dex : sprites chromatiques, coches enregistrées comme shinies, shasses ; pas d'itinéraire. */
   shiny?: { gameSlug: string; meta: Record<number, ShinyDexMeta> };
+  /** Groupes de starters du jeu (`starterChoices`) : l'itinéraire grise les starters non choisis. */
+  starters?: number[][];
   /** Living dex : formes de chaque espèce sorties dans ce jeu, et celles déjà cochées (au National : dans un jeu). */
   forms?: { bySpecies: Record<number, CapturableForm[]>; captured: string[] };
 };
@@ -54,7 +56,7 @@ const normalize = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}
  * seulement). La recherche, les coches, la coche rapide, le Pokémon sélectionné et son panneau de détail sont
  * communs aux trois vues.
  */
-export function LivingDex({ versionId, title, entries, captured, coverageNote, caughtIn, route, shiny, forms }: Props) {
+export function LivingDex({ versionId, title, entries, captured, coverageNote, caughtIn, route, shiny, forms, starters = [] }: Props) {
   const readOnly = versionId === null;
   const wording: Wording = shiny ? WORDING.shiny : WORDING.captures;
   const captures = useCaptures(versionId ?? 0, captured, shiny ? toggleShinyAction : undefined);
@@ -314,6 +316,7 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
               route={route}
               hideDone={hideDone}
               methods={activeMethods}
+              starters={starters}
               coverageNote={coverageNote}
               selectedId={selected?.species.id}
               quick={quick && !readOnly}
