@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { EvolutionTree, FamilyCard } from "@/components/evolution-tree";
 import { StarIcon } from "@/components/icons";
 import { SectionHeader } from "@/components/page-header";
@@ -10,6 +10,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { TypeBadge } from "@/components/type-badge";
 import { ghostButton, smallButton, spriteBox } from "@/components/ui";
 import type { FamilyNode } from "@/lib/data/species";
+import { useSpeciesFormStore } from "@/store/species-form-store";
 
 type Props = {
   /** Racine de l'arbre d'évolution (premier stade). */
@@ -38,6 +39,10 @@ export function SpeciesFamily({ root, speciesId }: Props) {
   const [shiny, setShiny] = useState(false);
   const node = nodes.find((n) => n.key === selectedKey) ?? initial;
   const max = useMemo(() => statsMax(nodes.map((n) => n.stats).filter((s) => s !== null)), [nodes]);
+  // Les liens shiny de la fiche suivent la forme affichée : celle de l'espèce de la fiche, ou sa forme par défaut.
+  const setShownForm = useSpeciesFormStore((state) => state.setForm);
+  const shownForm = node.speciesId === speciesId ? node.id : initial.id;
+  useEffect(() => setShownForm(speciesId, shownForm), [setShownForm, speciesId, shownForm]);
 
   const facts = [
     node.height !== null && { label: "Taille", value: `${(node.height / 10).toLocaleString("fr-FR")} m` },

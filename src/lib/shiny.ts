@@ -12,8 +12,9 @@ export function newHuntHref(gameSlug: string, preset?: { speciesId: number; poke
 }
 
 /** Formulaire « Ajouter un shiny » (obtenu sans shasse) d'un jeu, ou du National avec choix du jeu. */
-export function addShinyHref(gameSlug: string, preset?: { speciesId: number }) {
-  return `/jeu/${gameSlug}/shiny/ajouter${preset ? `?espece=${preset.speciesId}` : ""}`;
+export function addShinyHref(gameSlug: string, preset?: { speciesId: number; pokemonId?: number }) {
+  const query = preset ? `?espece=${preset.speciesId}${preset.pokemonId ? `&forme=${preset.pokemonId}` : ""}` : "";
+  return `/jeu/${gameSlug}/shiny/ajouter${query}`;
 }
 
 /** Suggestions pour le champ « Méthode » (texte libre). */

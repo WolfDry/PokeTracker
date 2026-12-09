@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { NATIONAL_SLUG } from "@/lib/game";
 import { addShinyHref, newHuntHref } from "@/lib/shiny";
 import { useGameStore } from "@/store/game-store";
+import { useSpeciesFormStore } from "@/store/species-form-store";
 
 type Props = { speciesId: number; className?: string; children: ReactNode };
 
@@ -13,19 +14,24 @@ function useGameSlug() {
   return useGameStore((state) => state.game)?.slug ?? NATIONAL_SLUG;
 }
 
-/** « Lancer une shasse » depuis la fiche Pokémon. */
+/** Forme affichée dans l'en-tête de la fiche, si c'est bien celle de cette espèce (sinon la forme par défaut). */
+function useShownForm(speciesId: number) {
+  return useSpeciesFormStore((state) => (state.speciesId === speciesId ? (state.pokemonId ?? undefined) : undefined));
+}
+
+/** « Lancer une shasse » depuis la fiche Pokémon, avec la forme affichée. */
 export function NewHuntLink({ speciesId, className, children }: Props) {
   return (
-    <Link href={newHuntHref(useGameSlug(), { speciesId })} className={className}>
+    <Link href={newHuntHref(useGameSlug(), { speciesId, pokemonId: useShownForm(speciesId) })} className={className}>
       {children}
     </Link>
   );
 }
 
-/** « Ajouter un shiny » (obtenu sans shasse) depuis la fiche Pokémon. */
+/** « Ajouter un shiny » (obtenu sans shasse) depuis la fiche Pokémon, avec la forme affichée (Rattata d'Alola). */
 export function AddShinyLink({ speciesId, className, children }: Props) {
   return (
-    <Link href={addShinyHref(useGameSlug(), { speciesId })} className={className}>
+    <Link href={addShinyHref(useGameSlug(), { speciesId, pokemonId: useShownForm(speciesId) })} className={className}>
       {children}
     </Link>
   );

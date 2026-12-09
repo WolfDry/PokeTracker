@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import type { ChecklistEntry } from "@/components/living-dex-shared";
+import type { ChecklistEntry, RouteTeam } from "@/components/living-dex-shared";
 import { LivingDex } from "@/components/living-dex";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { getCapturedForms, getCapturedSpeciesIds, getNationalCaptures, getNationalFormCaptures } from "@/lib/data/captures";
-import { getCapturableForms, getVersionFormOrders } from "@/lib/data/forms";
+import { getBaseForms, getCapturableForms, getVersionFormScopes } from "@/lib/data/forms";
 import { getGame } from "@/lib/data/games";
-import { getPokedexBySlug } from "@/lib/data/pokedex";
-import { type CapturableForm, formsInGame } from "@/lib/forms";
+import { getPokedexBySlug, getTeamLineages } from "@/lib/data/pokedex";
+import { getStarterChoices } from "@/lib/data/starters";
+import { type BaseForm, type CapturableForm, formsInGame, isFormInGame } from "@/lib/forms";
+import { getTeams } from "@/lib/data/teams";
 import { requireUser } from "@/lib/session";
+import { teamPokemonIds } from "@/lib/team";
 import { DexChips, loadGameDex, loadGameRoute } from "../game-dex";
 
 export async function generateMetadata({ params }: PageProps<"/jeu/[slug]/captures">): Promise<Metadata> {
@@ -35,18 +38,39 @@ export default async function Page({ params, searchParams }: PageProps<"/jeu/[sl
 async function VersionDex({ slug, searchParams }: { slug: string; searchParams: PageProps<"/jeu/[slug]/captures">["searchParams"] }) {
   const user = await requireUser(`/jeu/${slug}/captures`);
   const { version, pokedexes, current, title, entries, coverageNote } = await loadGameDex(slug, searchParams);
-  const [captured, route, allForms, orders, capturedForms] = await Promise.all([
+  // Lien « Où le trouver » de la fiche Pokémon : `?pokemon=25&lieu=123`.
+  const { pokemon, lieu } = await searchParams;
+  const focus = typeof pokemon === "string" && typeof lieu === "string" ? { speciesId: Number(pokemon), locationId: Number(lieu) } : undefined;
+  const [captured, route, allForms, allBases, scopes, capturedForms, starters, savedTeams] = await Promise.all([
     getCapturedSpeciesIds(user.id, version.id),
     loadGameRoute(slug),
     getCapturableForms(),
-    getVersionFormOrders(),
+    getBaseForms(),
+    getVersionFormScopes(),
     getCapturedForms(user.id, version.id),
+    getStarterChoices(version.versionGroupId),
+    getTeams(user.id, version.id),
   ]);
-  // Formes des espèces de ce Pokédex déjà sorties dans le jeu (pas de Prismillon Blizzard avant X et Y).
+  // Équipes du jeu pour l'itinéraire : chaque membre avec son espèce et ses pré-évolutions.
+  const teamIds = savedTeams.map((team) => teamPokemonIds(team.slots).filter((id) => id !== null));
+  const allTeamIds = [...new Set(teamIds.flat())].sort((a, b) => a - b);
+  const lineages = new Map((allTeamIds.length > 0 ? await getTeamLineages(allTeamIds) : []).map((l) => [l.pokemonId, l]));
+  const teams: RouteTeam[] = savedTeams.map((team, i) => ({
+    id: team.id,
+    name: team.name,
+    members: teamIds[i].flatMap((id) => lineages.get(id) ?? []),
+  }));
+  // Formes des espèces de ce Pokédex présentes dans le jeu (pas de Prismillon Blizzard avant X et Y, pas de Pikachu
+  // Cosplay hors Rubis Oméga / Saphir Alpha), et leur forme de base si le jeu l'a (pas de Caninos de Kanto dans Arceus).
+  const scope = scopes[version.id];
   const bySpecies: Record<number, CapturableForm[]> = {};
+  const bases: Record<number, BaseForm> = {};
   for (const entry of entries) {
-    const forms = formsInGame(allForms[entry.species.id], orders[version.id]);
-    if (forms.length > 0) bySpecies[entry.species.id] = forms;
+    const forms = formsInGame(allForms[entry.species.id], scope);
+    if (forms.length === 0) continue;
+    bySpecies[entry.species.id] = forms;
+    const base = allBases[entry.species.id];
+    if (base && isFormInGame(base, scope)) bases[entry.species.id] = base;
   }
 
   // `key` : changer de Pokédex repart d'une sélection et de boîtes neuves (la page reste montée entre deux visites).
@@ -61,7 +85,10 @@ async function VersionDex({ slug, searchParams }: { slug: string; searchParams: 
         captured={captured}
         coverageNote={coverageNote}
         route={route}
-        forms={{ bySpecies, captured: capturedForms }}
+        starters={starters}
+        teams={teams}
+        focus={focus}
+        forms={{ bySpecies, bases, captured: capturedForms }}
       />
     </div>
   );
@@ -70,10 +97,11 @@ async function VersionDex({ slug, searchParams }: { slug: string; searchParams: 
 /** Living dex National : toutes les espèces, attrapées dès qu'elles le sont dans un jeu. Lecture seule. */
 async function NationalDex({ slug }: { slug: string }) {
   const user = await requireUser(`/jeu/${slug}/captures`);
-  const [pokedex, { speciesIds, caughtIn }, allForms, capturedForms] = await Promise.all([
+  const [pokedex, { speciesIds, caughtIn }, allForms, bases, capturedForms] = await Promise.all([
     getPokedexBySlug("national"),
     getNationalCaptures(user.id),
     getCapturableForms(),
+    getBaseForms(),
     getNationalFormCaptures(user.id),
   ]);
   if (!pokedex) notFound();
@@ -88,7 +116,7 @@ async function NationalDex({ slug }: { slug: string }) {
       captured={speciesIds}
       caughtIn={caughtIn}
       route={[]}
-      forms={{ bySpecies: allForms, captured: capturedForms }}
+      forms={{ bySpecies: allForms, bases, captured: capturedForms }}
       coverageNote="Le National cumule tes jeux : une espèce compte dès qu'elle est attrapée dans l'un d'eux. Coche tes captures depuis le living dex de chaque jeu."
     />
   );

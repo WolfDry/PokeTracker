@@ -2,7 +2,7 @@
 
 import { cacheLife, cacheTag } from "next/cache";
 import { DLC_BASE_VERSION, humanizeSlug } from "@/lib/data/filters";
-import { type CapturableForm, isCapturableForm } from "@/lib/forms";
+import { type BaseForm, type CapturableForm, type GameFormScope, isCapturableForm } from "@/lib/forms";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -37,6 +37,7 @@ export async function getCapturableForms(): Promise<Record<number, CapturableFor
   ]);
   const groupOrder = new Map(groups.map((g) => [g.id, g.order]));
   const order = (groupId: number | null) => (groupId === null ? 0 : (groupOrder.get(groupId) ?? Infinity));
+  const groupsOf = await formGroups(pokemons.map((p) => p.id));
 
   const bySpecies: Record<number, CapturableForm[]> = {};
   for (const p of pokemons) {
@@ -50,6 +51,7 @@ export async function getCapturableForms(): Promise<Record<number, CapturableFor
         spriteForm: null,
         nameFr: p.nameFr ?? `${p.species.nameFr} (${p.formNameFr ?? humanizeSlug(p.slug)})`,
         introducedOrder: order(p.introducedVersionGroupId),
+        groupIds: groupsOf.get(p.id) ?? null,
       });
     }
     // Variantes d'une forme attrapable seulement (pas de motif sur une forme de combat).
@@ -63,6 +65,8 @@ export async function getCapturableForms(): Promise<Record<number, CapturableFor
           spriteForm: v.slug,
           nameFr: v.nameFr ?? `${p.nameFr ?? p.species.nameFr} (${v.formNameFr ?? humanizeSlug(v.slug)})`,
           introducedOrder: Math.max(order(v.introducedVersionGroupId), order(p.introducedVersionGroupId)),
+          // Une variante d'apparence suit sa forme de rattachement (les motifs de Prismillon, ceux de Prismillon).
+          groupIds: groupsOf.get(p.id) ?? null,
         });
       }
     }
@@ -71,22 +75,71 @@ export async function getCapturableForms(): Promise<Record<number, CapturableFor
   return bySpecies;
 }
 
+/** Groupes de versions où chaque forme a des capacités chez PokeAPI : ceux dont les données du jeu la contiennent. */
+async function formGroups(pokemonIds: number[]): Promise<Map<number, number[]>> {
+  const rows = await prisma.pokemonMove.groupBy({ by: ["pokemonId", "versionGroupId"], where: { pokemonId: { in: pokemonIds } } });
+  const groups = new Map<number, number[]>();
+  for (const { pokemonId, versionGroupId } of rows) groups.set(pokemonId, [...(groups.get(pokemonId) ?? []), versionGroupId]);
+  return groups;
+}
+
 /**
- * Rang de groupe de versions jusqu'où les formes sont sorties, par jeu : celui du jeu, ou celui de ses extensions
- * quand il en a (Ramoloss de Galar arrive avec Isolarmure, suivi avec Épée).
+ * Forme par défaut des espèces qui ont d'autres formes à attraper : la case « Forme de base » de la grille des formes,
+ * nommée quand la forme par défaut a un nom (Bargantua « Motif Rouge »).
  */
-export async function getVersionFormOrders(): Promise<Record<number, number>> {
+export async function getBaseForms(): Promise<Record<number, BaseForm>> {
   cacheLife("max");
   cacheTag("reference");
 
-  const versions = await prisma.version.findMany({ select: { id: true, slug: true, versionGroup: { select: { order: true } } } });
-  const orderBySlug = new Map(versions.map((v) => [v.slug, v.versionGroup.order]));
-  const orders: Record<number, number> = {};
-  for (const v of versions) {
-    const dlcOrders = Object.entries(DLC_BASE_VERSION)
-      .filter(([, base]) => base === v.slug)
-      .map(([dlc]) => orderBySlug.get(dlc) ?? 0);
-    orders[v.id] = Math.max(v.versionGroup.order, ...dlcOrders);
+  const [forms, groups] = await Promise.all([
+    getCapturableForms(),
+    prisma.versionGroup.findMany({ select: { id: true, order: true } }),
+  ]);
+  const speciesIds = Object.keys(forms).map(Number);
+  const defaults = await prisma.pokemon.findMany({
+    where: { speciesId: { in: speciesIds }, isDefault: true },
+    select: { id: true, speciesId: true, formNameFr: true, introducedVersionGroupId: true },
+  });
+  const groupsOf = await formGroups(defaults.map((p) => p.id));
+  const groupOrder = new Map(groups.map((g) => [g.id, g.order]));
+  const bases: Record<number, BaseForm> = {};
+  for (const p of defaults) {
+    bases[p.speciesId] = {
+      pokemonId: p.id,
+      nameFr: p.formNameFr ?? "Forme de base",
+      introducedOrder: p.introducedVersionGroupId === null ? 0 : (groupOrder.get(p.introducedVersionGroupId) ?? 0),
+      groupIds: groupsOf.get(p.id) ?? null,
+    };
   }
-  return orders;
+  return bases;
+}
+
+/**
+ * Formes connues de chaque jeu : rang de groupe de versions jusqu'où elles sont sorties (celui du jeu, ou celui de
+ * ses extensions : Ramoloss de Galar arrive avec Isolarmure, suivi avec Épée), groupes du jeu et de ses extensions,
+ * et présence de capacités chez PokeAPI pour ces groupes (sans elles, seul le rang compte).
+ */
+export async function getVersionFormScopes(): Promise<Record<number, GameFormScope>> {
+  cacheLife("max");
+  cacheTag("reference");
+
+  const [versions, withMoves] = await Promise.all([
+    prisma.version.findMany({ select: { id: true, slug: true, versionGroup: { select: { id: true, order: true } } } }),
+    prisma.pokemonMove.groupBy({ by: ["versionGroupId"] }),
+  ]);
+  const groupBySlug = new Map(versions.map((v) => [v.slug, v.versionGroup]));
+  const hasMoves = new Set(withMoves.map((row) => row.versionGroupId));
+  const scopes: Record<number, GameFormScope> = {};
+  for (const v of versions) {
+    const dlcGroups = Object.entries(DLC_BASE_VERSION)
+      .filter(([, base]) => base === v.slug)
+      .flatMap(([dlc]) => groupBySlug.get(dlc) ?? []);
+    const groups = [v.versionGroup, ...dlcGroups];
+    scopes[v.id] = {
+      order: Math.max(...groups.map((g) => g.order)),
+      groupIds: [...new Set(groups.map((g) => g.id))],
+      hasMoveData: groups.some((g) => hasMoves.has(g.id)),
+    };
+  }
+  return scopes;
 }

@@ -1,7 +1,7 @@
 "use server";
 
 import { setCapture, setFormCapture } from "@/lib/data/captures";
-import { getCapturableForms, getVersionFormOrders } from "@/lib/data/forms";
+import { getCapturableForms, getVersionFormScopes } from "@/lib/data/forms";
 import { formsInGame } from "@/lib/forms";
 import { getCurrentUser } from "@/lib/session";
 
@@ -31,8 +31,8 @@ export async function toggleFormCaptureAction(versionId: number, speciesId: numb
   if (!Number.isInteger(versionId) || !Number.isInteger(speciesId) || typeof form !== "string" || typeof captured !== "boolean") {
     return { ok: false, error: "Requête invalide." };
   }
-  const [forms, orders] = await Promise.all([getCapturableForms(), getVersionFormOrders()]);
-  if (!formsInGame(forms[speciesId], orders[versionId]).some((f) => f.key === form)) {
+  const [forms, scopes] = await Promise.all([getCapturableForms(), getVersionFormScopes()]);
+  if (!formsInGame(forms[speciesId], scopes[versionId]).some((f) => f.key === form)) {
     return { ok: false, error: "Cette forme ne s'attrape pas dans ce jeu." };
   }
   try {

@@ -15,10 +15,6 @@ export function humanizeSlug(slug: string) {
 /** Préfixe des lieux fictifs de PokeAPI (« Inconnu ; que des Rattata ») : tables de rencontre orphelines. */
 export const HIDDEN_LOCATION_PREFIX = "unknown-all-";
 
-export function isHiddenLocation(slug: string) {
-  return slug.startsWith(HIDDEN_LOCATION_PREFIX);
-}
-
 /**
  * « Versions » DLC de PokeAPI (Isolarmure, Couronneige, Masque Turquoise, Disque Indigo, Méga-Dimension) :
  * elles portent les rencontres des extensions, mais pour le joueur c'est le même jeu.

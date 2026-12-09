@@ -56,6 +56,21 @@ model VersionGroup {
   regions      VersionGroupRegion[]
   moveChanges  MovePastValue[]
   pokemonMoves PokemonMove[]
+  starters     VersionGroupStarter[]
+}
+
+/// Starters proposés au choix dans un groupe de versions (absent de PokeAPI : liste tenue dans
+/// scripts/import/starters.ts). `choice` sépare les choix d'une même partie : en X et Y, 1 = Kalos, 2 = Kanto.
+/// Un starter imposé (Jaune, Let's Go) n'a pas de ligne : il n'écarte rien.
+model VersionGroupStarter {
+  versionGroupId Int
+  speciesId      Int
+  choice         Int @default(1)
+
+  versionGroup VersionGroup @relation(fields: [versionGroupId], references: [id])
+  species      Species      @relation(fields: [speciesId], references: [id])
+
+  @@id([versionGroupId, speciesId])
 }
 
 model VersionGroupRegion {
@@ -204,6 +219,7 @@ model Species {
   pokemons       Pokemon[]
   pokedexEntries PokedexEntry[]
   captures       Capture[]
+  starterIn      VersionGroupStarter[]
   formCaptures   FormCapture[]
   shinyHunts     ShinyHunt[]
   shinyCaptures  ShinyCapture[]

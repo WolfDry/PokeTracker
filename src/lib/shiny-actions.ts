@@ -14,7 +14,7 @@ import {
   setHuntStatus,
   setShinyObtained,
 } from "@/lib/data/shiny";
-import { getCapturableForms, getVersionFormOrders } from "@/lib/data/forms";
+import { getCapturableForms, getVersionFormScopes } from "@/lib/data/forms";
 import { getPokemonForm } from "@/lib/data/species";
 import { formsInGame } from "@/lib/forms";
 import { getCurrentUser } from "@/lib/session";
@@ -88,13 +88,13 @@ async function isValidForm(speciesId: number, pokemonId: number | null) {
   return form !== null && form.speciesId === speciesId && !form.isBattleOnly;
 }
 
-/** Une forme non par défaut doit être déjà sortie dans le jeu (pas de Rattata d'Alola dans Rouge), comme pour les captures. */
+/** Une forme non par défaut doit être dans le jeu (pas de Rattata d'Alola dans Rouge), comme pour les captures. */
 async function isFormInGame(speciesId: number, pokemonId: number | null, versionId: number) {
   if (pokemonId === null) return true;
   const form = await getPokemonForm(pokemonId);
   if (!form || form.isDefault) return true;
-  const [forms, orders] = await Promise.all([getCapturableForms(), getVersionFormOrders()]);
-  return formsInGame(forms[speciesId], orders[versionId]).some((f) => f.key === `p${pokemonId}`);
+  const [forms, scopes] = await Promise.all([getCapturableForms(), getVersionFormScopes()]);
+  return formsInGame(forms[speciesId], scopes[versionId]).some((f) => f.key === `p${pokemonId}`);
 }
 
 function fieldErrors(error: z.ZodError): Partial<Record<ShinyField, string>> {

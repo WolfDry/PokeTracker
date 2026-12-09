@@ -18,6 +18,7 @@ import { createPool, insertRows, type Rows } from "./db";
 import { evolutionConditionFr, formConditionFr } from "./evolutions";
 import { conditionValueLabelFr, LOCATION_LABELS_FR, METHOD_LABELS_FR, VERSION_LABELS_FR } from "./labels";
 import { downloadFormSprites, downloadSprites } from "./sprites";
+import { STARTER_CHOICES } from "./starters";
 
 const args = new Set(process.argv.slice(2));
 const options = {
@@ -493,7 +494,29 @@ function transform(csv: Csv) {
     };
   });
 
+  // Starters au choix, tenus à la main : un slug inconnu (faute de frappe, jeu pas encore dans PokeAPI) est signalé.
+  const versionGroupIdBySlug = new Map(versionGroups.map((vg) => [vg.slug as string, vg.id as number]));
+  const speciesIdBySlug = new Map(species.map((s) => [s.slug as string, s.id as number]));
+  const versionGroupStarters: Rows = Object.entries(STARTER_CHOICES).flatMap(([groupSlug, choices]) => {
+    const versionGroupId = versionGroupIdBySlug.get(groupSlug);
+    if (versionGroupId === undefined) {
+      console.warn(`  Starters : groupe de versions inconnu « ${groupSlug} », ignoré`);
+      return [];
+    }
+    return choices.flatMap((slugs, i) =>
+      slugs.flatMap((slug) => {
+        const speciesId = speciesIdBySlug.get(slug);
+        if (speciesId === undefined) {
+          console.warn(`  Starters : espèce inconnue « ${slug} » (${groupSlug}), ignorée`);
+          return [];
+        }
+        return [{ versionGroupId, speciesId, choice: i + 1 }];
+      }),
+    );
+  });
+
   return {
+    versionGroupStarters,
     generations, regions, types, typeEfficacy, versionGroups, versionGroupRegions, versions,
     pokedexes, pokedexVersionGroups, pokedexEntries, species, pokemons, cosmeticForms, cosmeticFormSprites, pokemonPastTypes, evolutions,
     moves, movePastValues, pokemonMoves,
@@ -541,6 +564,7 @@ async function load(client: pg.PoolClient, data: Data) {
       await client.query(`DELETE FROM "PokedexEntry"`);
       await client.query(`DELETE FROM "PokedexVersionGroup"`);
       await client.query(`DELETE FROM "VersionGroupRegion"`);
+      await client.query(`DELETE FROM "VersionGroupStarter"`);
       await client.query(`DELETE FROM "Evolution"`);
       await client.query(`DELETE FROM "TypeEfficacy"`);
       await client.query(`DELETE FROM "PokemonPastType"`);
@@ -555,6 +579,7 @@ async function load(client: pg.PoolClient, data: Data) {
     await step(`MovePastValue (${data.movePastValues.length})`, () => insertRows(client, "MovePastValue", data.movePastValues));
     await step(`PokemonMove (${data.pokemonMoves.length})`, () => insertRows(client, "PokemonMove", data.pokemonMoves));
     await step(`VersionGroupRegion (${data.versionGroupRegions.length})`, () => insertRows(client, "VersionGroupRegion", data.versionGroupRegions));
+    await step(`VersionGroupStarter (${data.versionGroupStarters.length})`, () => insertRows(client, "VersionGroupStarter", data.versionGroupStarters));
     await step(`PokedexVersionGroup (${data.pokedexVersionGroups.length})`, () => insertRows(client, "PokedexVersionGroup", data.pokedexVersionGroups));
     await step(`PokedexEntry (${data.pokedexEntries.length})`, () => insertRows(client, "PokedexEntry", data.pokedexEntries));
     await step(`LocationAreaEncounterRate (${data.areaRates.length})`, () => insertRows(client, "LocationAreaEncounterRate", data.areaRates));

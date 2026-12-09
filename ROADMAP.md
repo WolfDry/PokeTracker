@@ -159,7 +159,7 @@ L'app s'organise autour du jeu choisi sur l'accueil : `/jeu/[slug]` donne un ré
 - `/shiny/galerie` non reprise : le shiny dex montre ce qui est obtenu, la fiche Pokémon le détail de chaque shiny (date, rencontres, surnom, suppression). La méthode et la note d'un shiny sans shasse sont enregistrées mais plus affichées nulle part
 - ✔ Vérifié connecté le 7 déc. 2026 (compte de test `test-claude@example.test`, conservé pour les tests) : coches living dex / shiny dex, mode spoiler, shasse d'une forme régionale, cycle de vie d'une équipe (création, sauvegarde, rechargement avec modifications, copie, suppression)
 
-### Phase 10 — Compagnon de partie (itinéraire) 📋
+### Phase 10 — Compagnon de partie (itinéraire) ✅ (9 déc. 2026)
 
 But : pouvoir garder l'appli ouverte à côté de sa partie. La vue **Itinéraire** du living dex (`/jeu/[slug]/captures`) devient l'outil qui suit le parcours du joueur dans le jeu et remplace `/rencontres`.
 
@@ -174,7 +174,7 @@ But : pouvoir garder l'appli ouverte à côté de sa partie. La vue **Itinérair
 - **Panneau du living dex** (`living-dex-panel.tsx`) : le lien « + N autres lieux · voir la fiche » devient un bouton qui déplie les lieux masqués sur place ; les lieux du panneau mènent à la zone dans l'itinéraire au lieu de `/rencontres`
 - **« Ajouter un shiny » avec la forme** : le lien de la fiche Pokémon (`AddShinyLink`, `addShinyHref`) ne transmet que l'espèce ; il doit passer la forme (`&forme=`) comme « Shasser », pour qu'un Rattata d'Alola ne soit pas prérempli en Rattata de Kanto
 - **Suppression de `/rencontres`** (et `/rencontres/[jeu]/[lieu]`) une fois l'itinéraire au même niveau : 404 sans redirection, comme les anciennes routes de la phase 9. Liens à reprendre : fiche Pokémon, `/lieux/[slug]`, sélecteur de lieu, panneau
-- ✔ À vérifier sur une vraie partie (ex. Lune) : Route 1 découpée avec les bons taux, filtre « canne » seul, starter choisi qui grise les deux autres, Pichu capturé qui coche Pikachu de l'équipe
+- ✔ Vérifié sur Lune (9 déc. 2026) : Route 1 découpée avec les bons taux, filtre « canne » seul, starter choisi qui grise les deux autres, Pichu capturé qui coche Pikachu de l'équipe
 
 À trancher avant de commencer :
 - Quelle équipe suivre quand il y en a plusieurs dans le jeu (la dernière modifiée, ou une équipe « active » à choisir) ?
@@ -192,7 +192,15 @@ Mesurer d'abord, optimiser ensuite : chaque chantier part d'un chiffre avant / a
   - cache : vérifier que les données de référence restent en `use cache` et que seules les données utilisateur partent à la requête ; pré-rendu partiel préservé sur les pages du hub
   - requêtes Prisma : `select` au plus juste, index manquants, requêtes en double dans une même page
   - interactions : temps de réponse des coches (UI optimiste), re-rendus du panneau et des filtres
+- **Bugs de la fiche Pokémon** (`/pokemon/[id]`) :
+  - **Forme d'une évolution choisie dans l'arbre** : sur la fiche d'un stade inférieur, cliquer une forme d'un stade supérieur (`SpeciesFamily`) ne met à jour que l'en-tête ; « Dans les Pokédex », « Mes captures », « Shiny » et « Où le trouver » restent ceux de l'espèce de la page. Ces sections sont rendues côté serveur pour l'`id` de l'URL, alors que la sélection n'est qu'un état client (`selectedKey`). Piste : que la sélection d'un autre stade change l'URL (`/pokemon/[id]?forme=`), ou que toutes les sections suivent la sélection
+  - **Captures périmées après le living dex** : une capture cochée ou décochée sur `/jeu/[slug]/captures` n'apparaît pas sur la fiche du Pokémon tant qu'on ne rafraîchit pas la page. À vérifier : la fiche est resservie depuis le cache du routeur client (ou un cache serveur) sans être invalidée par l'action de capture (`refresh()` / `revalidatePath` / tag manquant)
+- **Réflexion : où vivent les données côté client** (ouverte par le bug précédent) : aujourd'hui chaque page relit les données utilisateur côté serveur, et les stores Zustand ne gardent que des préférences (jeu, vue, spoiler). Étudier un **store utilisateur** (captures, shinies, shasses, équipes) partagé entre les pages et mis à jour par les actions, à côté d'un **store des données de jeu** (Pokédex, formes, lieux du jeu choisi) chargé une fois. À comparer avec l'invalidation propre du cache Next (tags par utilisateur) : fraîcheur des données entre onglets, poids envoyé au client, compatibilité avec le pré-rendu partiel et `use cache`
 - ✔ Objectifs à fixer après l'état des lieux (ex. LCP mobile < 2,5 s, JS du living dex divisé par deux)
+
+### Phase 12 — Retravail des formes de Pokémon 📋
+
+- Retravailler la gestion des formes de Pokémon (détail à définir)
 
 ## 4. Plus tard (hors v1)
 

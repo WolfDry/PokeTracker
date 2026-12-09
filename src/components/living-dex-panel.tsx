@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "@/components/icons";
-import { BOX_SIZE, type ChecklistEntry, formatLevel, roundButton, type Wording } from "@/components/living-dex-shared";
+import { BOX_SIZE, type ChecklistEntry, formatLevel, formatRates, roundButton, type Wording } from "@/components/living-dex-shared";
 import { DexSprite } from "@/components/living-dex-sprite";
 import { PokemonSprite } from "@/components/pokemon-sprite";
 import { TypeBadge } from "@/components/type-badge";
 import { dexNumber, gameButton, pillButton, textLink } from "@/components/ui";
 import type { ShinyDexMeta } from "@/lib/data/shiny";
-import type { CapturableForm } from "@/lib/forms";
+import type { BaseForm, CapturableForm } from "@/lib/forms";
 import { huntHref, newHuntHref } from "@/lib/shiny";
 
 const MAX_LOCATIONS = 3;
@@ -32,10 +32,14 @@ type Props = {
   shiny?: { gameSlug: string; meta: ShinyDexMeta | undefined };
   /** Living dex : formes de l'espèce à attraper dans ce jeu, et les formes cochées. */
   forms?: CapturableForm[];
+  /** Forme par défaut, en tête de la grille des formes : cochée avec l'espèce. Absente si le jeu ne l'a pas. */
+  baseForm?: BaseForm | null;
   capturedForms?: Set<string>;
   onToggleForm?: (form: string) => void;
   onToggle: () => void;
   onStep: (delta: number) => void;
+  /** Living dex : un lieu du panneau mène à son arrêt dans l'itinéraire ; sans, les lieux ne sont pas cliquables (shiny dex). */
+  onGoToLocation?: (locationId: number) => void;
   /** Mobile : tiroir ouvert au choix d'un Pokémon. Dès `lg`, le panneau est toujours là, collé à droite. */
   open: boolean;
   onClose: () => void;
@@ -53,16 +57,21 @@ export function LivingDexPanel({
   wording,
   shiny,
   forms = [],
+  baseForm = null,
   capturedForms,
   onToggleForm,
   onToggle,
   onStep,
+  onGoToLocation,
   open,
   onClose,
 }: Props) {
   const { species } = entry;
   const rank = (id: number) => ranks.get(id) ?? ranks.size;
   const locations = [...entry.locations].sort((a, b) => rank(a.id) - rank(b.id));
+  // « + N autres lieux » déplie la liste sur place, pour ce Pokémon seulement.
+  const [expandedFor, setExpandedFor] = useState<number | null>(null);
+  const expanded = expandedFor === species.id;
   const extra = locations.length - MAX_LOCATIONS;
   const count = shiny?.meta?.count ?? 0;
   const hunt = shiny?.meta?.hunt ?? null;
@@ -82,7 +91,7 @@ export function LivingDexPanel({
       {open && <div aria-hidden className="fixed inset-0 z-30 bg-scrim lg:hidden" onClick={onClose} />}
       <aside
         aria-label="Pokémon sélectionné"
-        className={`flex-col gap-3.5 rounded-3xl border border-line bg-surface p-5 lg:sticky lg:top-24 lg:flex lg:min-w-0 lg:flex-[1_1_320px] ${open
+        className={`flex-col gap-3.5 rounded-3xl border border-line bg-surface p-5 lg:sticky lg:top-24 lg:flex lg:max-h-[calc(100dvh-7rem)] lg:min-w-0 lg:flex-[1_1_320px] lg:overflow-y-auto ${open
           ? "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:mx-auto max-lg:flex max-lg:max-h-[85dvh] max-lg:max-w-xl max-lg:overflow-y-auto max-lg:rounded-b-none max-lg:pb-[max(env(safe-area-inset-bottom),20px)]"
           : "hidden"
           }`}
@@ -144,10 +153,18 @@ export function LivingDexPanel({
         )}
 
         {forms.length > 0 && (
-          <FormsGrid speciesName={species.nameFr} forms={forms} captured={capturedForms ?? new Set()} readOnly={readOnly} onToggle={onToggleForm} />
+          <FormsGrid
+            speciesName={species.nameFr}
+            base={baseForm && { form: baseForm, caught, onToggle }}
+            forms={forms}
+            captured={capturedForms ?? new Set()}
+            readOnly={readOnly}
+            onToggle={onToggleForm}
+          />
         )}
 
-        <div className="border-t border-line pt-3.5">
+        {/* Dès `lg`, le panneau tient dans l'écran : seule la liste des lieux défile (le reste garde sa taille). */}
+        <div className="flex flex-col border-t border-line pt-3.5 lg:min-h-40">
           <p className="mb-1.5 t-caption font-bold">{readOnly ? wording.caughtIn : "Où le trouver"}</p>
           {readOnly ? (
             <p className="t-small text-ink-2">{caught ? (caughtIn?.join(", ") ?? "—") : wording.notYet}</p>
@@ -161,23 +178,47 @@ export function LivingDexPanel({
             </p>
           ) : (
             <>
-              <ul>
-                {locations.slice(0, MAX_LOCATIONS).map((location) => (
+              <ul className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
+                {(expanded ? locations : locations.slice(0, MAX_LOCATIONS)).map((location) => (
                   <li key={location.id}>
-                    <Link href={`/rencontres/${location.versionSlug}/${location.slug}`} className="group flex items-center gap-3 py-1.5">
+                    <LocationRow
+                      onClick={onGoToLocation && (() => onGoToLocation(location.id))}
+                      label={`Voir ${location.nameFr} dans l'itinéraire`}
+                    >
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="text-sm leading-5 font-semibold group-hover:underline">{location.nameFr}</span>
-                        <span className="text-xs text-ink-2">{location.methods.join(", ")}</span>
+                        {/* Un lieu en une zone : ses taux sur une ligne ; sinon une ligne par sous-zone, avec ses niveaux. */}
+                        {location.areas.length === 1 ? (
+                          <span className="text-xs text-ink-2">{formatRates(location.areas[0].rates)}</span>
+                        ) : (
+                          location.areas.map((area) => (
+                            <span key={area.id} className="flex items-baseline gap-3 text-xs text-ink-2">
+                              <span className="min-w-0 flex-1">
+                                <span className="font-semibold text-ink">{area.label ?? "Zone principale"}</span> · {formatRates(area.rates)}
+                              </span>
+                              <span className="font-mono whitespace-nowrap">{formatLevel(area.minLevel, area.maxLevel)}</span>
+                            </span>
+                          ))
+                        )}
                       </span>
-                      <span className="font-mono text-xs whitespace-nowrap text-ink-2">{formatLevel(location.minLevel, location.maxLevel)}</span>
-                    </Link>
+                      {location.areas.length === 1 && (
+                        <span className="self-start pt-0.5 font-mono text-xs whitespace-nowrap text-ink-2">
+                          {formatLevel(location.minLevel, location.maxLevel)}
+                        </span>
+                      )}
+                    </LocationRow>
                   </li>
                 ))}
               </ul>
               {extra > 0 && (
-                <Link href={`/pokemon/${species.id}`} className={`${textLink} mt-1 inline-block t-small text-ink-2`}>
-                  + {extra} autre{extra > 1 ? "s" : ""} lieu{extra > 1 ? "x" : ""} · voir la fiche
-                </Link>
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() => setExpandedFor(expanded ? null : species.id)}
+                  className={`${textLink} mt-1 inline-block t-small text-ink-2`}
+                >
+                  {expanded ? "Moins de lieux" : `+ ${extra} autre${extra > 1 ? "s" : ""} lieu${extra > 1 ? "x" : ""}`}
+                </button>
               )}
             </>
           )}
@@ -192,32 +233,43 @@ function shortName(name: string, speciesName: string) {
   return name.startsWith(`${speciesName} `) ? name.slice(speciesName.length + 1) : name;
 }
 
-/** Formes de l'espèce, une case chacune : cochée en couleurs, manquante estompée. Au National, en lecture seule. */
+/**
+ * Formes de l'espèce, une case chacune : cochée en couleurs, manquante estompée. Au National, en lecture seule.
+ * La forme de base vient en tête : c'est l'espèce elle-même, cochée avec le bouton du panneau.
+ */
 function FormsGrid({
   speciesName,
+  base,
   forms,
   captured,
   readOnly,
   onToggle,
 }: {
   speciesName: string;
+  base: { form: BaseForm; caught: boolean; onToggle: () => void } | null;
   forms: CapturableForm[];
   captured: Set<string>;
   readOnly: boolean;
   onToggle?: (form: string) => void;
 }) {
-  const count = forms.filter((f) => captured.has(f.key)).length;
+  const tiles = [
+    ...(base
+      ? [{ key: "base", pokemonId: base.form.pokemonId, spriteForm: null, nameFr: base.form.nameFr, caught: base.caught, toggle: base.onToggle }]
+      : []),
+    ...forms.map((form) => ({ ...form, caught: captured.has(form.key), toggle: () => onToggle?.(form.key) })),
+  ];
+  const count = tiles.filter((tile) => tile.caught).length;
   return (
     <div className="border-t border-line pt-3.5">
       <p className="mb-2 flex items-baseline justify-between t-caption font-bold">
         Formes
         <span className="font-mono font-medium text-ink-2">
-          {count} / {forms.length}
+          {count} / {tiles.length}
         </span>
       </p>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(64px,1fr))] gap-1.5">
-        {forms.map((form) => {
-          const caught = captured.has(form.key);
+        {tiles.map((form) => {
+          const caught = form.caught;
           const content = (
             <>
               {caught && (
@@ -248,7 +300,7 @@ function FormsGrid({
               ) : (
                 <button
                   type="button"
-                  onClick={() => onToggle?.(form.key)}
+                  onClick={form.toggle}
                   aria-pressed={caught}
                   aria-label={`${caught ? "Retirer" : "Marquer"} ${form.nameFr} ${caught ? "des captures" : "comme attrapé"}`}
                   title={form.nameFr}
@@ -262,5 +314,16 @@ function FormsGrid({
         })}
       </ul>
     </div>
+  );
+}
+
+/** Ligne d'un lieu : un bouton vers son arrêt dans l'itinéraire, ou un simple bloc s'il n'y a pas d'itinéraire. */
+function LocationRow({ onClick, label, children }: { onClick?: () => void; label: string; children: ReactNode }) {
+  const className = "flex w-full items-center gap-3 py-1.5 text-left";
+  if (!onClick) return <div className={className}>{children}</div>;
+  return (
+    <button type="button" onClick={onClick} title={label} className={`group ${className}`}>
+      {children}
+    </button>
   );
 }
