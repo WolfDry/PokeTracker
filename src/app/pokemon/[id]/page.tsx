@@ -11,8 +11,9 @@ import { StatusBadge } from "@/components/status-badge";
 import { ConfirmButton } from "@/components/confirm-button";
 import { card, dangerButton, dexNumber, ghostButton, secondaryButton, smallButton, textLink } from "@/components/ui";
 import { getSpeciesCaptures, getSpeciesFormCaptures } from "@/lib/data/captures";
-import { getCapturableForms, getVersionFormOrders } from "@/lib/data/forms";
+import { getCapturableForms, getVersionFormScopes } from "@/lib/data/forms";
 import { isDlcVersion, livingDexHref } from "@/lib/data/filters";
+import { isFormInGame } from "@/lib/forms";
 import { getShinies, getSpeciesHunts } from "@/lib/data/shiny";
 import { AddShinyLink, NewHuntLink } from "@/components/new-hunt-link";
 import { huntHref } from "@/lib/shiny";
@@ -59,14 +60,14 @@ async function MyCaptures({ speciesId, speciesName, base, versions }: MyCaptures
   // et les extensions sont suivies avec leur jeu de base.
   const unique = [...new Map(versions.filter((v) => !isDlcVersion(v.slug)).map((v) => [v.id, v])).values()];
   if (unique.length === 0) return <p className="t-small text-ink-2">Ce Pokémon n&apos;est dans aucun Pokédex régional.</p>;
-  const [captures, allForms, orders, formCaptures] = await Promise.all([
+  const [captures, allForms, scopes, formCaptures] = await Promise.all([
     getSpeciesCaptures(user.id, speciesId),
     getCapturableForms(),
-    getVersionFormOrders(),
+    getVersionFormScopes(),
     getSpeciesFormCaptures(user.id, speciesId),
   ]);
-  // Formes sorties dans au moins un de ces jeux : une ligne par forme, une colonne par jeu.
-  const forms = (allForms[speciesId] ?? []).filter((form) => unique.some((v) => form.introducedOrder <= (orders[v.id] ?? 0)));
+  // Formes présentes dans au moins un de ces jeux : une ligne par forme, une colonne par jeu.
+  const forms = (allForms[speciesId] ?? []).filter((form) => unique.some((v) => isFormInGame(form, scopes[v.id])));
   if (forms.length === 0) return <SpeciesCaptureChips speciesId={speciesId} versions={unique} captured={captures.map((c) => c.id)} />;
   return (
     <SpeciesCaptureTable
@@ -75,7 +76,7 @@ async function MyCaptures({ speciesId, speciesName, base, versions }: MyCaptures
       base={base}
       versions={unique}
       forms={forms}
-      orders={orders}
+      scopes={scopes}
       captured={captures.map((c) => c.id)}
       capturedForms={formCaptures}
     />

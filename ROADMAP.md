@@ -198,6 +198,10 @@ Mesurer d'abord, optimiser ensuite : chaque chantier part d'un chiffre avant / a
 - **Réflexion : où vivent les données côté client** (ouverte par le bug précédent) : aujourd'hui chaque page relit les données utilisateur côté serveur, et les stores Zustand ne gardent que des préférences (jeu, vue, spoiler). Étudier un **store utilisateur** (captures, shinies, shasses, équipes) partagé entre les pages et mis à jour par les actions, à côté d'un **store des données de jeu** (Pokédex, formes, lieux du jeu choisi) chargé une fois. À comparer avec l'invalidation propre du cache Next (tags par utilisateur) : fraîcheur des données entre onglets, poids envoyé au client, compatibilité avec le pré-rendu partiel et `use cache`
 - ✔ Objectifs à fixer après l'état des lieux (ex. LCP mobile < 2,5 s, JS du living dex divisé par deux)
 
+### Phase 12 — Retravail des formes de Pokémon 📋
+
+- Retravailler la gestion des formes de Pokémon (détail à définir)
+
 ## 4. Plus tard (hors v1)
 
 - Deuxième source de rencontres pour BDSP / PLA / ÉV / Z-A (PKHeX MIT pour lieux+niveaux, ou CSV maison contributif)

@@ -9,7 +9,7 @@ import { PokemonSprite } from "@/components/pokemon-sprite";
 import { TypeBadge } from "@/components/type-badge";
 import { dexNumber, gameButton, pillButton, textLink } from "@/components/ui";
 import type { ShinyDexMeta } from "@/lib/data/shiny";
-import type { CapturableForm } from "@/lib/forms";
+import type { BaseForm, CapturableForm } from "@/lib/forms";
 import { huntHref, newHuntHref } from "@/lib/shiny";
 
 const MAX_LOCATIONS = 3;
@@ -32,6 +32,8 @@ type Props = {
   shiny?: { gameSlug: string; meta: ShinyDexMeta | undefined };
   /** Living dex : formes de l'espèce à attraper dans ce jeu, et les formes cochées. */
   forms?: CapturableForm[];
+  /** Forme par défaut, en tête de la grille des formes : cochée avec l'espèce. Absente si le jeu ne l'a pas. */
+  baseForm?: BaseForm | null;
   capturedForms?: Set<string>;
   onToggleForm?: (form: string) => void;
   onToggle: () => void;
@@ -55,6 +57,7 @@ export function LivingDexPanel({
   wording,
   shiny,
   forms = [],
+  baseForm = null,
   capturedForms,
   onToggleForm,
   onToggle,
@@ -150,7 +153,14 @@ export function LivingDexPanel({
         )}
 
         {forms.length > 0 && (
-          <FormsGrid speciesName={species.nameFr} forms={forms} captured={capturedForms ?? new Set()} readOnly={readOnly} onToggle={onToggleForm} />
+          <FormsGrid
+            speciesName={species.nameFr}
+            base={baseForm && { form: baseForm, caught, onToggle }}
+            forms={forms}
+            captured={capturedForms ?? new Set()}
+            readOnly={readOnly}
+            onToggle={onToggleForm}
+          />
         )}
 
         {/* Dès `lg`, le panneau tient dans l'écran : seule la liste des lieux défile (le reste garde sa taille). */}
@@ -223,32 +233,43 @@ function shortName(name: string, speciesName: string) {
   return name.startsWith(`${speciesName} `) ? name.slice(speciesName.length + 1) : name;
 }
 
-/** Formes de l'espèce, une case chacune : cochée en couleurs, manquante estompée. Au National, en lecture seule. */
+/**
+ * Formes de l'espèce, une case chacune : cochée en couleurs, manquante estompée. Au National, en lecture seule.
+ * La forme de base vient en tête : c'est l'espèce elle-même, cochée avec le bouton du panneau.
+ */
 function FormsGrid({
   speciesName,
+  base,
   forms,
   captured,
   readOnly,
   onToggle,
 }: {
   speciesName: string;
+  base: { form: BaseForm; caught: boolean; onToggle: () => void } | null;
   forms: CapturableForm[];
   captured: Set<string>;
   readOnly: boolean;
   onToggle?: (form: string) => void;
 }) {
-  const count = forms.filter((f) => captured.has(f.key)).length;
+  const tiles = [
+    ...(base
+      ? [{ key: "base", pokemonId: base.form.pokemonId, spriteForm: null, nameFr: base.form.nameFr, caught: base.caught, toggle: base.onToggle }]
+      : []),
+    ...forms.map((form) => ({ ...form, caught: captured.has(form.key), toggle: () => onToggle?.(form.key) })),
+  ];
+  const count = tiles.filter((tile) => tile.caught).length;
   return (
     <div className="border-t border-line pt-3.5">
       <p className="mb-2 flex items-baseline justify-between t-caption font-bold">
         Formes
         <span className="font-mono font-medium text-ink-2">
-          {count} / {forms.length}
+          {count} / {tiles.length}
         </span>
       </p>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(64px,1fr))] gap-1.5">
-        {forms.map((form) => {
-          const caught = captured.has(form.key);
+        {tiles.map((form) => {
+          const caught = form.caught;
           const content = (
             <>
               {caught && (
@@ -279,7 +300,7 @@ function FormsGrid({
               ) : (
                 <button
                   type="button"
-                  onClick={() => onToggle?.(form.key)}
+                  onClick={form.toggle}
                   aria-pressed={caught}
                   aria-label={`${caught ? "Retirer" : "Marquer"} ${form.nameFr} ${caught ? "des captures" : "comme attrapé"}`}
                   title={form.nameFr}

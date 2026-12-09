@@ -5,7 +5,7 @@ import { CheckIcon } from "@/components/icons";
 import { PokemonSprite } from "@/components/pokemon-sprite";
 import { card } from "@/components/ui";
 import { toggleCaptureAction, toggleFormCaptureAction } from "@/lib/capture-actions";
-import type { CapturableForm } from "@/lib/forms";
+import { type CapturableForm, type GameFormScope, isFormInGame } from "@/lib/forms";
 
 type Version = { id: number; slug: string; nameFr: string };
 
@@ -17,8 +17,8 @@ type Props = {
   /** Jeux où l'espèce figure, dans l'ordre des générations. */
   versions: Version[];
   forms: CapturableForm[];
-  /** Rang de groupe de versions de chaque jeu : une forme pas encore sortie n'y est pas cochable. */
-  orders: Record<number, number>;
+  /** Formes connues de chaque jeu : une forme absente du jeu (pas encore sortie, ou pas dans ses données) n'y est pas cochable. */
+  scopes: Record<number, GameFormScope>;
   /** Jeux où l'espèce est cochée. */
   captured: number[];
   /** Formes cochées, jeu par jeu. */
@@ -31,7 +31,7 @@ const cellKey = (versionId: number, form: string) => `${versionId}:${form}`;
  * Fiche Pokémon d'une espèce à formes (Prismillon, Zarbi…) : une ligne par forme, une colonne par jeu, chaque case
  * cochable. La première ligne est l'espèce elle-même, comptée dans le living dex.
  */
-export function SpeciesCaptureTable({ speciesId, speciesName, base, versions, forms, orders, captured, capturedForms }: Props) {
+export function SpeciesCaptureTable({ speciesId, speciesName, base, versions, forms, scopes, captured, capturedForms }: Props) {
   const [species, setSpecies] = useState(() => new Set(captured));
   const [cells, setCells] = useState(() => new Set(capturedForms.map((c) => cellKey(c.versionId, c.form))));
   const [error, setError] = useState<string | null>(null);
@@ -73,7 +73,7 @@ export function SpeciesCaptureTable({ speciesId, speciesName, base, versions, fo
   };
 
   const rows = [
-    { key: "base", pokemonId: base.pokemonId, spriteForm: null, nameFr: base.nameFr ?? "Forme de base", introducedOrder: 0 },
+    { key: "base", pokemonId: base.pokemonId, spriteForm: null, nameFr: base.nameFr ?? "Forme de base", introducedOrder: 0, groupIds: null },
     ...forms.map((f) => ({ ...f, nameFr: f.nameFr.startsWith(`${speciesName} `) ? f.nameFr.slice(speciesName.length + 1) : f.nameFr })),
   ];
 
@@ -101,10 +101,11 @@ export function SpeciesCaptureTable({ speciesId, speciesName, base, versions, fo
                   </span>
                 </th>
                 {versions.map((version) => {
-                  const available = row.introducedOrder <= (orders[version.id] ?? 0);
+                  // La ligne de base est l'espèce du living dex : toujours cochable.
+                  const available = row.key === "base" || isFormInGame(row, scopes[version.id]);
                   if (!available) {
                     return (
-                      <td key={version.id} className="px-1.5 py-1 text-center text-ink-3" title={`Pas encore dans ${version.nameFr}`}>
+                      <td key={version.id} className="px-1.5 py-1 text-center text-ink-3" title={`Pas dans ${version.nameFr}`}>
                         —
                       </td>
                     );

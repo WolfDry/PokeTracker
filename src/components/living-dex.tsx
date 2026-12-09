@@ -18,7 +18,7 @@ import {
 import { DexSprite, FormsBadge } from "@/components/living-dex-sprite";
 import { chip, chipCount, dexNumber } from "@/components/ui";
 import { useCaptures, useFormCaptures } from "@/components/use-captures";
-import type { CapturableForm } from "@/lib/forms";
+import type { BaseForm, CapturableForm } from "@/lib/forms";
 import type { ShinyDexMeta } from "@/lib/data/shiny";
 import { toggleShinyAction } from "@/lib/shiny-actions";
 import { type LivingDexView, useLivingDexStore } from "@/store/living-dex-store";
@@ -44,7 +44,8 @@ type Props = {
   /** Équipes du jeu, la dernière modifiée en premier : l'itinéraire en suit une (choix mémorisé par jeu). */
   teams?: RouteTeam[];
   /** Living dex : formes de chaque espèce sorties dans ce jeu, et celles déjà cochées (au National : dans un jeu). */
-  forms?: { bySpecies: Record<number, CapturableForm[]>; captured: string[] };
+  /** Formes à attraper par espèce, forme de base des espèces à formes quand le jeu l'a (cochée avec l'espèce), formes cochées. */
+  forms?: { bySpecies: Record<number, CapturableForm[]>; bases?: Record<number, BaseForm>; captured: string[] };
 };
 
 /** Formes attrapées d'une espèce : `null` si elle n'en a pas. */
@@ -109,9 +110,14 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
 
   const isCaught = (entry: ChecklistEntry) => captures.captured.has(entry.species.id);
   const formsOf = (entry: ChecklistEntry) => forms?.bySpecies[entry.species.id] ?? [];
+  // Case « Forme de base » : seulement pour une espèce à formes, et si le jeu a sa forme par défaut.
+  const baseOf = (entry: ChecklistEntry) => (formsOf(entry).length > 0 ? (forms?.bases?.[entry.species.id] ?? null) : null);
   const formsProgress = (entry: ChecklistEntry): FormsProgress => {
     const list = formsOf(entry);
-    return list.length === 0 ? null : { caught: list.filter((f) => formCaptures.captured.has(f.key)).length, total: list.length };
+    if (list.length === 0) return null;
+    const base = baseOf(entry) ? 1 : 0;
+    const baseCaught = base && isCaught(entry) ? 1 : 0;
+    return { caught: list.filter((f) => formCaptures.captured.has(f.key)).length + baseCaught, total: list.length + base };
   };
   // Shasse en cours sur un shiny manquant : repérée dans la mosaïque et les boîtes.
   const isHunting = (entry: ChecklistEntry) => Boolean(shiny?.meta[entry.species.id]?.hunt) && !isCaught(entry);
@@ -414,6 +420,7 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
             wording={wording}
             shiny={shiny && { gameSlug: shiny.gameSlug, meta: shiny.meta[selected.species.id] }}
             forms={formsOf(selected)}
+            baseForm={baseOf(selected)}
             capturedForms={formCaptures.captured}
             onToggleForm={(form) => {
               if (!readOnly) formCaptures.toggle(selected.species.id, form);
