@@ -159,7 +159,7 @@ L'app s'organise autour du jeu choisi sur l'accueil : `/jeu/[slug]` donne un ré
 - `/shiny/galerie` non reprise : le shiny dex montre ce qui est obtenu, la fiche Pokémon le détail de chaque shiny (date, rencontres, surnom, suppression). La méthode et la note d'un shiny sans shasse sont enregistrées mais plus affichées nulle part
 - ✔ Vérifié connecté le 7 déc. 2026 (compte de test `test-claude@example.test`, conservé pour les tests) : coches living dex / shiny dex, mode spoiler, shasse d'une forme régionale, cycle de vie d'une équipe (création, sauvegarde, rechargement avec modifications, copie, suppression)
 
-### Phase 10 — Compagnon de partie (itinéraire) 📋
+### Phase 10 — Compagnon de partie (itinéraire) ✅ (9 déc. 2026)
 
 But : pouvoir garder l'appli ouverte à côté de sa partie. La vue **Itinéraire** du living dex (`/jeu/[slug]/captures`) devient l'outil qui suit le parcours du joueur dans le jeu et remplace `/rencontres`.
 
@@ -174,7 +174,7 @@ But : pouvoir garder l'appli ouverte à côté de sa partie. La vue **Itinérair
 - **Panneau du living dex** (`living-dex-panel.tsx`) : le lien « + N autres lieux · voir la fiche » devient un bouton qui déplie les lieux masqués sur place ; les lieux du panneau mènent à la zone dans l'itinéraire au lieu de `/rencontres`
 - **« Ajouter un shiny » avec la forme** : le lien de la fiche Pokémon (`AddShinyLink`, `addShinyHref`) ne transmet que l'espèce ; il doit passer la forme (`&forme=`) comme « Shasser », pour qu'un Rattata d'Alola ne soit pas prérempli en Rattata de Kanto
 - **Suppression de `/rencontres`** (et `/rencontres/[jeu]/[lieu]`) une fois l'itinéraire au même niveau : 404 sans redirection, comme les anciennes routes de la phase 9. Liens à reprendre : fiche Pokémon, `/lieux/[slug]`, sélecteur de lieu, panneau
-- ✔ À vérifier sur une vraie partie (ex. Lune) : Route 1 découpée avec les bons taux, filtre « canne » seul, starter choisi qui grise les deux autres, Pichu capturé qui coche Pikachu de l'équipe
+- ✔ Vérifié sur Lune (9 déc. 2026) : Route 1 découpée avec les bons taux, filtre « canne » seul, starter choisi qui grise les deux autres, Pichu capturé qui coche Pikachu de l'équipe
 
 À trancher avant de commencer :
 - Quelle équipe suivre quand il y en a plusieurs dans le jeu (la dernière modifiée, ou une équipe « active » à choisir) ?
