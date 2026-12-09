@@ -74,8 +74,7 @@ curl -X POST http://localhost:3000/api/revalidate
 ## Cache
 
 L'app utilise les Cache Components de Next (`cacheComponents: true`). Les données de
-référence sont mises en cache 30 jours (`cacheLife("max")`, tag `reference`) ; les pages
-`/rencontres` et `/rencontres/[version]` sont pré-rendues au build. Après un
+référence sont mises en cache 30 jours (`cacheLife("max")`, tag `reference`). Après un
 `npm run import:data`, appeler `POST /api/revalidate` (voir ci-dessus) pour rafraîchir le cache ;
 en dev, le cache `use cache` survit aux modifications de la base, la route est donc utile aussi.
 
@@ -175,7 +174,7 @@ src/app/               # routes (App Router)
 src/components/        # composants UI
 src/lib/data/          # accès aux données de référence (`use cache`, tag `reference`) ; captures.ts et shiny.ts = données utilisateur, sans cache
 src/lib/search.ts      # normalisation et classement de la recherche
-src/lib/encounters.ts  # types du tableau des rencontres + fusion des conditions
+src/lib/encounters.ts  # taux de rencontre par conditions + libellés des sous-zones (itinéraire)
 src/lib/prisma.ts      # client Prisma (singleton)
 src/lib/auth.ts        # Better Auth côté serveur
 src/lib/auth-actions.ts# Server Actions : inscription, connexion, déconnexion, pseudo

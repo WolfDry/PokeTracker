@@ -251,7 +251,7 @@ export default async function SpeciesPage({ params }: PageProps<"/pokemon/[id]">
                 <ul className="space-y-1 t-small">
                   {entry.locations.map((location) => (
                     <li key={location.id} className="flex flex-wrap items-baseline gap-x-2">
-                      <Link href={`/rencontres/${entry.version.slug}/${location.slug}`} className={textLink}>
+                      <Link href={`${livingDexHref(entry.version.slug)}?pokemon=${speciesId}&lieu=${location.id}`} className={textLink}>
                         {location.nameFr}
                       </Link>
                       <span className="text-ink-2">

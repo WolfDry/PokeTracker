@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { createContext, type ReactNode, useContext } from "react";
 import { CheckIcon } from "@/components/icons";
 import {
@@ -187,9 +186,7 @@ function RouteStops({ entries, captured, route, hideDone, methods, starters, cov
             <div className="flex min-w-0 flex-1 flex-col gap-3 pb-5">
               <div className="-mt-[3px] flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <h3 className={`font-display font-bold ${done ? "text-base text-ink-2" : "text-xl"}`}>
-                  <Link href={`/rencontres/${location.versionSlug}/${location.slug}`} className="hover:underline">
-                    {location.nameFr}
-                  </Link>
+                  {location.nameFr}
                 </h3>
                 {isNext && (
                   <span className="inline-flex h-6 items-center self-center rounded-full bg-game px-2.5 text-xs font-bold text-on-game">Prochain arrêt</span>

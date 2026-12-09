@@ -174,14 +174,6 @@ export const PokedexIcon = (p: IconProps) => (
   </Icon>
 );
 
-/** Carte : onglet Rencontres. */
-export const MapIcon = (p: IconProps) => (
-  <Icon size={20} {...p}>
-    <path d="M3 5.5 8 3.5l4 2 5-2v11l-5 2-4-2-5 2z" />
-    <path d="M8 3.5v11M12 5.5v11" />
-  </Icon>
-);
-
 /** Pokéball : onglet Captures. */
 export const BallIcon = (p: IconProps) => (
   <Icon size={20} {...p}>

@@ -38,6 +38,9 @@ export default async function Page({ params, searchParams }: PageProps<"/jeu/[sl
 async function VersionDex({ slug, searchParams }: { slug: string; searchParams: PageProps<"/jeu/[slug]/captures">["searchParams"] }) {
   const user = await requireUser(`/jeu/${slug}/captures`);
   const { version, pokedexes, current, title, entries, coverageNote } = await loadGameDex(slug, searchParams);
+  // Lien « Où le trouver » de la fiche Pokémon : `?pokemon=25&lieu=123`.
+  const { pokemon, lieu } = await searchParams;
+  const focus = typeof pokemon === "string" && typeof lieu === "string" ? { speciesId: Number(pokemon), locationId: Number(lieu) } : undefined;
   const [captured, route, allForms, allBases, scopes, capturedForms, starters, savedTeams] = await Promise.all([
     getCapturedSpeciesIds(user.id, version.id),
     loadGameRoute(slug),
@@ -84,6 +87,7 @@ async function VersionDex({ slug, searchParams }: { slug: string; searchParams: 
         route={route}
         starters={starters}
         teams={teams}
+        focus={focus}
         forms={{ bySpecies, bases, captured: capturedForms }}
       />
     </div>

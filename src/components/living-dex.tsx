@@ -43,9 +43,10 @@ type Props = {
   starters?: number[][];
   /** Équipes du jeu, la dernière modifiée en premier : l'itinéraire en suit une (choix mémorisé par jeu). */
   teams?: RouteTeam[];
-  /** Living dex : formes de chaque espèce sorties dans ce jeu, et celles déjà cochées (au National : dans un jeu). */
   /** Formes à attraper par espèce, forme de base des espèces à formes quand le jeu l'a (cochée avec l'espèce), formes cochées. */
   forms?: { bySpecies: Record<number, CapturableForm[]>; bases?: Record<number, BaseForm>; captured: string[] };
+  /** Arrivée par un lieu de la fiche Pokémon (`?pokemon=&lieu=`) : ce Pokémon dans le panneau, ce lieu dans l'itinéraire. */
+  focus?: { speciesId: number; locationId: number };
 };
 
 /** Formes attrapées d'une espèce : `null` si elle n'en a pas. */
@@ -68,7 +69,7 @@ const normalize = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}
  * seulement). La recherche, les coches, la coche rapide, le Pokémon sélectionné et son panneau de détail sont
  * communs aux trois vues.
  */
-export function LivingDex({ versionId, title, entries, captured, coverageNote, caughtIn, route, shiny, forms, starters = [], teams = [] }: Props) {
+export function LivingDex({ versionId, title, entries, captured, coverageNote, caughtIn, route, shiny, forms, starters = [], teams = [], focus }: Props) {
   const readOnly = versionId === null;
   const wording: Wording = shiny ? WORDING.shiny : WORDING.captures;
   const captures = useCaptures(versionId ?? 0, captured, shiny ? toggleShinyAction : undefined);
@@ -150,27 +151,6 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
     setSheetOpen(false);
     if (next === "boites") setBoxStart(clampBox(Math.floor(selectedIndex / BOX_SIZE)));
   };
-  // Lieu du panneau → son arrêt dans l'itinéraire : on retire ce qui pourrait le masquer, puis on y défile au rendu.
-  const scrollTarget = useRef<number | null>(null);
-  const goToLocation = (locationId: number) => {
-    const location = selected?.locations.find((l) => l.id === locationId);
-    setQuery("");
-    setTeamOnly(false);
-    if (activeMethods.size > 0 && !location?.areas.some((area) => area.rates.some((rate) => activeMethods.has(rate.methodSlug)))) setRouteMethods([]);
-    if (view !== "itineraire") changeView("itineraire");
-    setSheetOpen(false);
-    scrollTarget.current = locationId;
-    // Déjà dans l'itinéraire sans filtre à retirer, rien ne change : pas de nouveau rendu, on défile tout de suite.
-    requestAnimationFrame(scrollToTarget);
-  };
-  const scrollToTarget = () => {
-    const element = scrollTarget.current === null ? null : document.getElementById(`lieu-${scrollTarget.current}`);
-    if (!element) return;
-    element.scrollIntoView({ behavior: "smooth", block: "start" });
-    scrollTarget.current = null;
-  };
-  // Après un rendu (vue ou filtres changés) : le lieu demandé est maintenant affiché.
-  useEffect(scrollToTarget);
   const step = (delta: number) => setSelectedId(entries[(selectedIndex + delta + total) % total].species.id);
 
   // Méthodes de rencontre du Pokédex dans ce jeu, avec le nombre de Pokémon manquants qu'on trouve par chacune.
@@ -190,6 +170,43 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
   const activeMethods = new Set(storedMethods.filter((slug) => routeMethods.some((method) => method.slug === slug)));
   const toggleMethod = (slug: string) =>
     setRouteMethods(activeMethods.has(slug) ? [...activeMethods].filter((s) => s !== slug) : [...activeMethods, slug]);
+
+  // Lieu du panneau → son arrêt dans l'itinéraire : on retire ce qui pourrait le masquer, puis on y défile au rendu.
+  const scrollTarget = useRef<number | null>(null);
+  const scrollToTarget = () => {
+    const element = scrollTarget.current === null ? null : document.getElementById(`lieu-${scrollTarget.current}`);
+    if (!element) return;
+    element.scrollIntoView({ behavior: "smooth", block: "start" });
+    scrollTarget.current = null;
+  };
+  const revealLocation = (location: ChecklistEntry["locations"][number] | undefined, locationId: number) => {
+    setQuery("");
+    setTeamOnly(false);
+    // Méthodes lues dans le store : à l'arrivée par un lien, il vient d'être chargé et ce rendu ne les a pas encore.
+    const methods = useLivingDexStore.getState().routeMethods.filter((slug) => routeMethods.some((method) => method.slug === slug));
+    if (methods.length > 0 && !location?.areas.some((area) => area.rates.some((rate) => methods.includes(rate.methodSlug)))) setRouteMethods([]);
+    storeView(page, "itineraire");
+    setSheetOpen(false);
+    scrollTarget.current = locationId;
+    // Déjà dans l'itinéraire sans filtre à retirer, rien ne change : pas de nouveau rendu, on défile tout de suite.
+    requestAnimationFrame(scrollToTarget);
+  };
+  const goToLocation = (locationId: number) => revealLocation(selected?.locations.find((l) => l.id === locationId), locationId);
+  // Lien de la fiche Pokémon : une seule fois, après le chargement des préférences du navigateur (vue, méthodes).
+  useEffect(() => {
+    if (!focus || !hasRoute) return;
+    const entry = entries.find((e) => e.species.id === focus.speciesId);
+    const reveal = () => {
+      if (entry) setSelectedId(entry.species.id);
+      revealLocation(entry?.locations.find((l) => l.id === focus.locationId), focus.locationId);
+    };
+    if (!useLivingDexStore.persist.hasHydrated()) return useLivingDexStore.persist.onFinishHydration(reveal);
+    const frame = requestAnimationFrame(reveal);
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- à l'arrivée sur la page seulement
+  }, []);
+  // Après un rendu (vue ou filtres changés) : le lieu demandé est maintenant affiché.
+  useEffect(scrollToTarget);
 
   const filters: { id: Filter; label: string; count: number }[] = [
     { id: "all", label: "Tous", count: total },
