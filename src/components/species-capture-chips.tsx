@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { CheckIcon } from "@/components/icons";
 import { chip } from "@/components/ui";
+import { useOptimisticSet } from "@/components/use-captures";
 import { toggleCaptureAction } from "@/lib/capture-actions";
 
 type Version = { id: number; slug: string; nameFr: string };
@@ -17,17 +18,10 @@ type Props = {
 
 /** Fiche Pokémon : une chip par jeu, cliquable pour cocher / décocher la capture (optimiste). */
 export function SpeciesCaptureChips({ speciesId, versions, captured }: Props) {
-  const [set, setSet] = useState(() => new Set(captured));
+  // Resynchronisé avec le serveur : une coche faite dans le living dex apparaît sans rafraîchir.
+  const { items: set, set: update } = useOptimisticSet(captured, speciesId);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
-
-  const update = (versionId: number, value: boolean) =>
-    setSet((current) => {
-      const next = new Set(current);
-      if (value) next.add(versionId);
-      else next.delete(versionId);
-      return next;
-    });
 
   const toggle = (versionId: number) => {
     const value = !set.has(versionId);

@@ -36,6 +36,7 @@ function TreeNode({ node, selectedKey, currentSpeciesId, onSelect }: { node: Fam
         node={node}
         selected={node.key === selectedKey}
         current={node.speciesId === currentSpeciesId}
+        pageSpeciesId={currentSpeciesId}
         onSelect={onSelect}
         className="evo-card"
       />
@@ -84,15 +85,18 @@ type FamilyCardProps = {
   selected: boolean;
   /** Espèce de la fiche affichée. */
   current: boolean;
+  /** Id de l'espèce de la fiche : la forme d'une autre espèce (Raichu d'Alola vu depuis Pichu) mène à la fiche de celle-ci. */
+  pageSpeciesId: number;
   onSelect: (node: FamilyNode) => void;
   className?: string;
 };
 
 /**
- * Carte d'un membre de la famille (arbre d'évolution et ligne des formes). Une autre espèce mène à sa fiche ;
- * une forme alternative (sans fiche propre) ou l'espèce de la fiche remplit l'en-tête au clic.
+ * Carte d'un membre de la famille (arbre d'évolution et ligne des formes). Une autre espèce, ou une forme d'une
+ * autre espèce, mène à la fiche de cette espèce (`?forme=` pour la forme) : toutes les sections de la fiche la
+ * suivent. Une forme de l'espèce de la fiche, ou l'espèce elle-même, remplit l'en-tête au clic.
  */
-export function FamilyCard({ node, selected, current, onSelect, className = "" }: FamilyCardProps) {
+export function FamilyCard({ node, selected, current, pageSpeciesId, onSelect, className = "" }: FamilyCardProps) {
   const content = (
     <>
       <span className={`${spriteBox} size-12 rounded-sm`}>
@@ -112,6 +116,13 @@ export function FamilyCard({ node, selected, current, onSelect, className = "" }
     </>
   );
   const classes = `${nodeCard(selected)} ${className}`;
+  if (node.kind === "form" && node.speciesId !== pageSpeciesId) {
+    return (
+      <Link href={`/pokemon/${node.speciesId}?forme=${node.key}`} className={classes}>
+        {content}
+      </Link>
+    );
+  }
   if (node.kind === "form") {
     return (
       <button type="button" onClick={() => onSelect(node)} aria-pressed={selected} className={classes}>

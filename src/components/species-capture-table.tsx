@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { CheckIcon } from "@/components/icons";
 import { PokemonSprite } from "@/components/pokemon-sprite";
 import { card } from "@/components/ui";
+import { useOptimisticSet } from "@/components/use-captures";
 import { toggleCaptureAction, toggleFormCaptureAction } from "@/lib/capture-actions";
 import { type CapturableForm, type GameFormScope, isFormInGame } from "@/lib/forms";
 
@@ -32,27 +33,23 @@ const cellKey = (versionId: number, form: string) => `${versionId}:${form}`;
  * cochable. La première ligne est l'espèce elle-même, comptée dans le living dex.
  */
 export function SpeciesCaptureTable({ speciesId, speciesName, base, versions, forms, scopes, captured, capturedForms }: Props) {
-  const [species, setSpecies] = useState(() => new Set(captured));
-  const [cells, setCells] = useState(() => new Set(capturedForms.map((c) => cellKey(c.versionId, c.form))));
+  // Resynchronisés avec le serveur : une coche faite dans le living dex apparaît sans rafraîchir.
+  const { items: species, set: setSpecies } = useOptimisticSet(captured, speciesId);
+  const { items: cells, set: setCell } = useOptimisticSet(
+    capturedForms.map((c) => cellKey(c.versionId, c.form)),
+    speciesId,
+  );
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
-  const flip = <T,>(set: (update: (current: Set<T>) => Set<T>) => void, item: T, value: boolean) =>
-    set((current) => {
-      const next = new Set(current);
-      if (value) next.add(item);
-      else next.delete(item);
-      return next;
-    });
-
   const toggleSpecies = (versionId: number) => {
     const value = !species.has(versionId);
-    flip(setSpecies, versionId, value);
+    setSpecies(versionId, value);
     setError(null);
     startTransition(async () => {
       const result = await toggleCaptureAction(versionId, speciesId, value);
       if (!result.ok) {
-        flip(setSpecies, versionId, !value);
+        setSpecies(versionId, !value);
         setError(result.error);
       }
     });
@@ -61,12 +58,12 @@ export function SpeciesCaptureTable({ speciesId, speciesName, base, versions, fo
   const toggleForm = (versionId: number, form: string) => {
     const key = cellKey(versionId, form);
     const value = !cells.has(key);
-    flip(setCells, key, value);
+    setCell(key, value);
     setError(null);
     startTransition(async () => {
       const result = await toggleFormCaptureAction(versionId, speciesId, form, value);
       if (!result.ok) {
-        flip(setCells, key, !value);
+        setCell(key, !value);
         setError(result.error);
       }
     });

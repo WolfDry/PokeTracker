@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { EvolutionTree, FamilyCard } from "@/components/evolution-tree";
 import { StarIcon } from "@/components/icons";
 import { SectionHeader } from "@/components/page-header";
@@ -52,6 +53,10 @@ export function SpeciesFamily({ root, speciesId }: Props) {
 
   return (
     <>
+      {/* `?forme=` (forme choisie depuis la fiche d'un autre stade) : lu dans le navigateur, la fiche reste pré-rendue. */}
+      <Suspense fallback={null}>
+        <FormFromUrl nodes={nodes} onForm={setSelectedKey} />
+      </Suspense>
       <header className="grid gap-6 sm:grid-cols-[224px_minmax(0,1fr)] sm:gap-x-10 lg:grid-cols-[224px_minmax(0,1fr)_300px]">
         <div className="flex flex-col gap-3">
           <span className={`${spriteBox} relative h-56 w-full rounded-lg sm:size-56`}>
@@ -123,6 +128,7 @@ export function SpeciesFamily({ root, speciesId }: Props) {
                       node={member}
                       selected={member.key === node.key}
                       current={member.kind === "species" && member.speciesId === speciesId}
+                      pageSpeciesId={speciesId}
                       onSelect={(n) => setSelectedKey(n.key)}
                     />
                   </li>
@@ -134,4 +140,13 @@ export function SpeciesFamily({ root, speciesId }: Props) {
       )}
     </>
   );
+}
+
+/** Sélectionne la forme demandée par `?forme=p10100` si elle appartient à cette famille. */
+function FormFromUrl({ nodes, onForm }: { nodes: FamilyNode[]; onForm: (key: string) => void }) {
+  const key = useSearchParams().get("forme");
+  useEffect(() => {
+    if (key && nodes.some((n) => n.key === key)) onForm(key);
+  }, [key, nodes, onForm]);
+  return null;
 }
