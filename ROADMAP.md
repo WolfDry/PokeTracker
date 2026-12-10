@@ -181,22 +181,27 @@ But : pouvoir garder l'appli ouverte à côté de sa partie. La vue **Itinérair
 - Que devient `/lieux/[slug]` sans `/rencontres` (supprimée aussi, ou réduite à la liste des jeux qui renvoie vers l'itinéraire) ?
 - Les jeux où les starters d'autres régions s'obtiennent plus tard (X/Y, Soleil/Lune…) : seuls les starters du choix initial s'excluent
 
-### Phase 11 — Optimisation & performances 📋
+### Phase 11 — Optimisation & performances ✅ (9 déc. 2026, mesures Vercel à refaire après déploiement)
 
-Mesurer d'abord, optimiser ensuite : chaque chantier part d'un chiffre avant / après.
+Plan détaillé et mesures : [Plan d'optimisation (Phase 11)](https://claude.ai/artifact/TsBgDW2wCMA5dTEvi6rBKj). On garde Next.js, React, Prisma et Postgres : aucune lenteur ne venait du framework. Un commit par point, une seule PR.
 
-- **État des lieux** : Lighthouse (mobile) sur l'accueil, le living dex, le shiny dex et l'équipe ; taille des bundles JS (`next build`, analyse des chunks) ; temps des requêtes Prisma les plus lourdes ; nombre de requêtes par page
-- **Pistes à vérifier** (non mesurées pour l'instant) :
-  - données envoyées au client par le living dex (tout le Pokédex avec les lieux de chaque espèce, ×2 avec le shiny dex) : à alléger ou charger à la demande
-  - rendu des grandes grilles (400+ sprites en Mosaïque, National 1 025) : virtualisation ou rendu progressif, `loading="lazy"`, sprites en planche ou en AVIF/WebP
-  - cache : vérifier que les données de référence restent en `use cache` et que seules les données utilisateur partent à la requête ; pré-rendu partiel préservé sur les pages du hub
-  - requêtes Prisma : `select` au plus juste, index manquants, requêtes en double dans une même page
-  - interactions : temps de réponse des coches (UI optimiste), re-rendus du panneau et des filtres
-- **Bugs de la fiche Pokémon** (`/pokemon/[id]`) :
-  - **Forme d'une évolution choisie dans l'arbre** : sur la fiche d'un stade inférieur, cliquer une forme d'un stade supérieur (`SpeciesFamily`) ne met à jour que l'en-tête ; « Dans les Pokédex », « Mes captures », « Shiny » et « Où le trouver » restent ceux de l'espèce de la page. Ces sections sont rendues côté serveur pour l'`id` de l'URL, alors que la sélection n'est qu'un état client (`selectedKey`). Piste : que la sélection d'un autre stade change l'URL (`/pokemon/[id]?forme=`), ou que toutes les sections suivent la sélection
-  - **Captures périmées après le living dex** : une capture cochée ou décochée sur `/jeu/[slug]/captures` n'apparaît pas sur la fiche du Pokémon tant qu'on ne rafraîchit pas la page. À vérifier : la fiche est resservie depuis le cache du routeur client (ou un cache serveur) sans être invalidée par l'action de capture (`refresh()` / `revalidatePath` / tag manquant)
-- **Réflexion : où vivent les données côté client** (ouverte par le bug précédent) : aujourd'hui chaque page relit les données utilisateur côté serveur, et les stores Zustand ne gardent que des préférences (jeu, vue, spoiler). Étudier un **store utilisateur** (captures, shinies, shasses, équipes) partagé entre les pages et mis à jour par les actions, à côté d'un **store des données de jeu** (Pokédex, formes, lieux du jeu choisi) chargé une fois. À comparer avec l'invalidation propre du cache Next (tags par utilisateur) : fraîcheur des données entre onglets, poids envoyé au client, compatibilité avec le pré-rendu partiel et `use cache`
-- ✔ Objectifs à fixer après l'état des lieux (ex. LCP mobile < 2,5 s, JS du living dex divisé par deux)
+1. **Mesures** : `npm run perf:mesures -- <url>` (Playwright, compte de test via `PERF_EMAIL` / `PERF_PASSWORD`) relève TTFB, LCP, poids et réactivité des pages clés
+2. **Gains rapides** : fonctions Vercel en `lhr1` (à côté de la base Neon de Londres, `vercel.json`) ; sprites en cache navigateur 30 jours ; jointures Prisma (`relationJoins`) ; lectures utilisateur dédoublonnées avec `cache()` de React
+3. **Bugs de la fiche Pokémon** : une forme d'un autre stade mène à sa fiche (`/pokemon/[id]?forme=`) ; les captures cochées ailleurs s'affichent sans rafraîchir
+4. **Code rangé par fonctionnalité** : `src/features/<domaine>/`, `src/shared/`, `src/server/` ; tests Vitest (`npm test`) ; règles dans `CLAUDE.md`
+5. **Store de la collection** (`features/collection`) : captures, formes et shinies de tous les jeux chargés une fois, chaque coche visible tout de suite sur toutes les pages (living dex, shiny dex, National, fiche), annulée si le serveur refuse
+6. **Lieux de rencontre à la demande** : `/api/lieux/[jeu]`, généré au build, téléchargé après l'affichage ; la page n'envoie plus que la liste du Pokédex
+7. **Requêtes** : index vérifiés avec `EXPLAIN` sur ~1 M de captures (toutes sous 2 ms), rien à ajouter
+8. **Grilles et sprites** : vignettes 128 px (`npm run sprites:mini`, non versionnées, générées par `dev`, `build` et `vercel-build`) ; cases de la mosaïque mémoïsées et rendues seulement à l'écran
+
+| Indicateur (build de prod local) | Avant | Après | Objectif |
+|---|---|---|---|
+| Page du living dex d'Épée | 2,9 Mo (148 Ko gzip) | 394 Ko (33 Ko gzip) | < 300 Ko (30 Ko gzip) |
+| Sprites chargés, living dex de Lune | 2,5 Mo | 0,53 Mo | < 500 Ko |
+| Requêtes SQL, fiche Pokémon | 14 | 4 | 4 au plus |
+| Requêtes SQL, résumé d'un jeu | 18 | 6 | 6 au plus |
+| Clic sur une case (CPU ×4) | 100 à 440 ms | 56 à 104 ms | < 100 ms |
+| LCP du living dex sur Vercel (Épée / Lune) | 5,3 s / 1,8 s | à mesurer après déploiement | < 2,5 s |
 
 ### Phase 12 — Retravail des formes de Pokémon 📋
 
