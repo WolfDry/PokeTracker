@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import type { HuntStatus } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 
@@ -75,42 +76,42 @@ const toSpecies = (s: SpeciesRow, form: FormRow): ShinySpecies => ({
 });
 
 /** Shasses de l'utilisateur, les plus récemment touchées en premier. */
-export async function getHunts(userId: string, status?: HuntStatus): Promise<Hunt[]> {
+export const getHunts = cache(async function getHunts(userId: string, status?: HuntStatus): Promise<Hunt[]> {
   const rows = await prisma.shinyHunt.findMany({
     where: status ? { userId, status } : { userId },
     orderBy: { updatedAt: "desc" },
     select: huntSelect,
   });
   return rows.map((row) => ({ ...row, species: toSpecies(row.species, row.pokemon) }));
-}
+});
 
-export async function getHunt(userId: string, huntId: string): Promise<Hunt | null> {
+export const getHunt = cache(async function getHunt(userId: string, huntId: string): Promise<Hunt | null> {
   const row = await prisma.shinyHunt.findFirst({ where: { id: huntId, userId }, select: huntSelect });
   return row && { ...row, species: toSpecies(row.species, row.pokemon) };
-}
+});
 
 /** Shasses en cours d'une espèce, pour la fiche Pokémon. */
-export async function getSpeciesHunts(userId: string, speciesId: number): Promise<Hunt[]> {
+export const getSpeciesHunts = cache(async function getSpeciesHunts(userId: string, speciesId: number): Promise<Hunt[]> {
   const rows = await prisma.shinyHunt.findMany({
     where: { userId, speciesId, status: "ACTIVE" },
     orderBy: { updatedAt: "desc" },
     select: huntSelect,
   });
   return rows.map((row) => ({ ...row, species: toSpecies(row.species, row.pokemon) }));
-}
+});
 
 /** Shinies obtenus, les plus récents en premier. */
-export async function getShinies(userId: string, speciesId?: number): Promise<Shiny[]> {
+export const getShinies = cache(async function getShinies(userId: string, speciesId?: number): Promise<Shiny[]> {
   const rows = await prisma.shinyCapture.findMany({
     where: speciesId === undefined ? { userId } : { userId, speciesId },
     orderBy: [{ caughtAt: "desc" }, { id: "desc" }],
     select: shinySelect,
   });
   return rows.map((row) => ({ ...row, species: toSpecies(row.species, row.pokemon) }));
-}
+});
 
 /** Derniers shinies obtenus dans un jeu (`null` : tous jeux confondus), les plus récents en premier. */
-export async function getRecentShinies(userId: string, versionId: number | null, take: number): Promise<Shiny[]> {
+export const getRecentShinies = cache(async function getRecentShinies(userId: string, versionId: number | null, take: number): Promise<Shiny[]> {
   const rows = await prisma.shinyCapture.findMany({
     where: versionId === null ? { userId } : { userId, versionId },
     orderBy: [{ caughtAt: "desc" }, { id: "desc" }],
@@ -118,23 +119,23 @@ export async function getRecentShinies(userId: string, versionId: number | null,
     select: shinySelect,
   });
   return rows.map((row) => ({ ...row, species: toSpecies(row.species, row.pokemon) }));
-}
+});
 
 /** Espèces obtenues en shiny dans un jeu (`null` : dans au moins un jeu). */
-export async function getShinySpeciesIds(userId: string, versionId: number | null): Promise<number[]> {
+export const getShinySpeciesIds = cache(async function getShinySpeciesIds(userId: string, versionId: number | null): Promise<number[]> {
   const rows = await prisma.shinyCapture.findMany({
     where: versionId === null ? { userId } : { userId, versionId },
     distinct: ["speciesId"],
     select: { speciesId: true },
   });
   return rows.map((row) => row.speciesId);
-}
+});
 
 /** Shasses d'un jeu (en cours par défaut), les plus récemment touchées en premier. */
-export async function getGameHunts(userId: string, versionId: number, status: HuntStatus = "ACTIVE"): Promise<Hunt[]> {
+export const getGameHunts = cache(async function getGameHunts(userId: string, versionId: number, status: HuntStatus = "ACTIVE"): Promise<Hunt[]> {
   const rows = await prisma.shinyHunt.findMany({ where: { userId, versionId, status }, orderBy: { updatedAt: "desc" }, select: huntSelect });
   return rows.map((row) => ({ ...row, species: toSpecies(row.species, row.pokemon) }));
-}
+});
 
 /** État d'une espèce dans le shiny dex d'un jeu. */
 export type ShinyDexMeta = {
@@ -147,7 +148,7 @@ export type ShinyDexMeta = {
 };
 
 /** Shiny dex d'un jeu : espèces obtenues, et pour chaque espèce concernée ses shinies et sa shasse en cours. */
-export async function getShinyDex(userId: string, versionId: number): Promise<{ speciesIds: number[]; meta: Record<number, ShinyDexMeta> }> {
+export const getShinyDex = cache(async function getShinyDex(userId: string, versionId: number): Promise<{ speciesIds: number[]; meta: Record<number, ShinyDexMeta> }> {
   const [shinies, hunts] = await Promise.all([
     prisma.shinyCapture.findMany({
       where: { userId, versionId },
@@ -165,10 +166,10 @@ export async function getShinyDex(userId: string, versionId: number): Promise<{ 
   // La shasse la plus récente si plusieurs sont menées sur la même espèce.
   for (const hunt of hunts) entry(hunt.speciesId).hunt ??= { id: hunt.id, count: hunt.count };
   return { speciesIds: [...new Set(shinies.map((s) => s.speciesId))], meta };
-}
+});
 
 /** Shiny dex National : espèces obtenues dans au moins un jeu, et les jeux où chacune l'est (dans l'ordre des jeux). */
-export async function getNationalShinies(userId: string): Promise<{ speciesIds: number[]; caughtIn: Record<number, string[]> }> {
+export const getNationalShinies = cache(async function getNationalShinies(userId: string): Promise<{ speciesIds: number[]; caughtIn: Record<number, string[]> }> {
   const rows = await prisma.shinyCapture.findMany({
     where: { userId },
     orderBy: { versionId: "asc" },
@@ -180,7 +181,7 @@ export async function getNationalShinies(userId: string): Promise<{ speciesIds: 
     if (!games.includes(row.version.nameFr)) games.push(row.version.nameFr);
   }
   return { speciesIds: Object.keys(caughtIn).map(Number), caughtIn };
-}
+});
 
 /**
  * Coche ou décoche une espèce dans le shiny dex d'un jeu. Cocher ajoute un shiny sans détails s'il n'y en a
