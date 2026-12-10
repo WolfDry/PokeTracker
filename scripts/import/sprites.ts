@@ -1,4 +1,4 @@
-import { access, mkdir, writeFile } from "node:fs/promises";
+import { access, mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 
@@ -10,6 +10,9 @@ export const SPRITE_SIZE = 256;
 export const SPRITE_DIR = path.resolve("public/sprites/pokemon");
 /** Variantes d'apparence (motifs de Prismillon…), nommées d'après le slug de la forme. */
 export const FORM_SPRITE_DIR = path.join(SPRITE_DIR, "forms");
+/** Vignettes des grilles (cases de 30 à 64 px, nettes sur un écran 2×) : même arborescence sous public/sprites/mini. */
+export const THUMB_SIZE = 128;
+export const THUMB_DIR = path.resolve("public/sprites/mini/pokemon");
 
 /** `remote` : chemin chez PokeAPI sans extension (« 25 », « 666-icy-snow », « female/668 »). */
 type Target = { remote: string; shiny: boolean; file: string };
@@ -107,4 +110,45 @@ async function download(dir: string, images: { remote: string; name: string }[],
     `Images : ${downloaded} téléchargées (${fromArtwork} via l'illustration officielle), ${missing.length} absentes chez PokeAPI`,
   );
   if (missing.length > 0) console.log(`  absentes : ${missing.join(", ")}`);
+}
+
+/** Fichiers .webp d'un dossier et de ses sous-dossiers, en chemins relatifs. */
+async function listWebp(dir: string, prefix = ""): Promise<string[]> {
+  const entries = await readdir(path.join(dir, prefix), { withFileTypes: true });
+  const files: string[] = [];
+  for (const entry of entries) {
+    const relative = path.join(prefix, entry.name);
+    if (entry.isDirectory()) files.push(...(await listWebp(dir, relative)));
+    else if (entry.name.endsWith(".webp")) files.push(relative);
+  }
+  return files;
+}
+
+/**
+ * Vignettes 128×128 de toutes les images de public/sprites/pokemon, dans public/sprites/mini/pokemon : les grilles
+ * (mosaïque, boîtes, itinéraire) chargent 4 fois moins de pixels. Seules les vignettes absentes ou plus anciennes
+ * que leur image sont refaites.
+ */
+export async function generateThumbnails(concurrency = 8) {
+  const files = await listWebp(SPRITE_DIR);
+  const pending: string[] = [];
+  for (const file of files) {
+    const target = path.join(THUMB_DIR, file);
+    const [source, thumb] = await Promise.all([stat(path.join(SPRITE_DIR, file)), stat(target).catch(() => null)]);
+    if (!thumb || thumb.mtimeMs < source.mtimeMs) pending.push(file);
+  }
+  console.log(`Vignettes : ${files.length - pending.length} à jour, ${pending.length} à générer`);
+
+  let cursor = 0;
+  async function worker() {
+    while (cursor < pending.length) {
+      const file = pending[cursor++];
+      const target = path.join(THUMB_DIR, file);
+      await mkdir(path.dirname(target), { recursive: true });
+      const webp = await sharp(path.join(SPRITE_DIR, file)).resize(THUMB_SIZE, THUMB_SIZE, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } }).webp({ quality: 80 }).toBuffer();
+      await writeFile(target, webp);
+    }
+  }
+  await Promise.all(Array.from({ length: concurrency }, worker));
+  if (pending.length > 0) console.log(`Vignettes : ${pending.length} générées`);
 }

@@ -8,6 +8,8 @@
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
+  // Relations chargées par jointure SQL (une requête) plutôt qu'une requête par relation imbriquée.
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {

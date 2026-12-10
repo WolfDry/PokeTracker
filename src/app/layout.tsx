@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Manrope, Rubik, Space_Mono } from "next/font/google";
-import { GameStoreHydration } from "@/components/game-store-hydration";
-import { SiteHeader } from "@/components/site-header";
-import { themeBootScript } from "@/lib/theme";
+import { GameStoreHydration } from "@/features/games/components/game-store-hydration";
+import { SiteHeader } from "@/shared/ui/site-header";
+import { themeBootScript } from "@/shared/lib/theme";
 import "./globals.css";
 
 const manrope = Manrope({

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { SignInForm } from "@/components/auth-forms";
-import { AuthFormSkeleton, AuthPage } from "@/components/auth-page";
-import { getCurrentUser, safeNext } from "@/lib/session";
+import { SignInForm } from "@/features/auth/components/auth-forms";
+import { AuthFormSkeleton, AuthPage } from "@/features/auth/components/auth-page";
+import { getCurrentUser, safeNext } from "@/server/session";
 
 export const metadata: Metadata = { title: "Connexion" };
 

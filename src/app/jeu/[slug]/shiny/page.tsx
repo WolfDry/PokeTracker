@@ -2,21 +2,20 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import type { ChecklistEntry } from "@/components/living-dex-shared";
-import { ConfirmButton } from "@/components/confirm-button";
-import { HuntCard } from "@/components/hunt-counter";
-import { PlusIcon } from "@/components/icons";
-import { LivingDex } from "@/components/living-dex";
-import { SectionHeader } from "@/components/page-header";
-import { PageSkeleton } from "@/components/page-skeleton";
-import { SpoilerSprite } from "@/components/spoiler-sprite";
-import { card, dangerButton, ghostButton, notice, secondaryButton, smallButton, spriteBox, textLink } from "@/components/ui";
-import { getGame } from "@/lib/data/games";
-import { getPokedexBySlug } from "@/lib/data/pokedex";
-import { getGameHunts, getHunts, getNationalShinies, getShinyDex, type Hunt } from "@/lib/data/shiny";
-import { requireUser } from "@/lib/session";
-import { addShinyHref, huntHref, newHuntHref } from "@/lib/shiny";
-import { deleteHuntAction, resumeHuntAction } from "@/lib/shiny-actions";
+import { ConfirmButton } from "@/shared/ui/confirm-button";
+import { HuntCard } from "@/features/shiny/components/hunt-counter";
+import { PlusIcon } from "@/shared/ui/icons";
+import { LivingDex } from "@/features/living-dex/components/living-dex";
+import { SectionHeader } from "@/shared/ui/page-header";
+import { PageSkeleton } from "@/shared/ui/page-skeleton";
+import { SpoilerSprite } from "@/features/shiny/components/spoiler-sprite";
+import { card, dangerButton, ghostButton, notice, secondaryButton, smallButton, spriteBox, textLink } from "@/shared/ui/ui";
+import { getGame } from "@/features/games/data/games";
+import { getPokedexBySlug } from "@/features/pokedex/data/pokedex";
+import { getGameHunts, getHunts, getNationalShinies, getShinyDex, type Hunt } from "@/features/shiny/data/shiny";
+import { requireUser } from "@/server/session";
+import { addShinyHref, huntHref, newHuntHref } from "@/features/shiny/lib/shiny";
+import { deleteHuntAction, resumeHuntAction } from "@/features/shiny/actions";
 import { DexChips, loadGameDex, loadGameRoute } from "../game-dex";
 
 export async function generateMetadata({ params }: PageProps<"/jeu/[slug]/shiny">): Promise<Metadata> {
@@ -41,7 +40,7 @@ export default async function Page({ params, searchParams }: PageProps<"/jeu/[sl
 /** Shiny dex d'un jeu : ses shasses en cours, puis un Pokédex du jeu en chromatique, en mosaïque ou en boîtes. */
 async function VersionShinyDex({ slug, searchParams }: { slug: string; searchParams: PageProps<"/jeu/[slug]/shiny">["searchParams"] }) {
   const user = await requireUser(`/jeu/${slug}/shiny`);
-  const { version, pokedexes, current, title, entries, coverageNote } = await loadGameDex(slug, searchParams);
+  const { version, pokedexes, current, title, entries, encounters, coverageNote } = await loadGameDex(slug, searchParams);
   const [hunts, paused, { speciesIds, meta }, route] = await Promise.all([
     getGameHunts(user.id, version.id),
     getGameHunts(user.id, version.id, "ABANDONED"),
@@ -61,6 +60,7 @@ async function VersionShinyDex({ slug, searchParams }: { slug: string; searchPar
           versionId={version.id}
           title={title}
           entries={entries}
+          encounters={encounters}
           captured={speciesIds}
           coverageNote={coverageNote}
           route={route}
@@ -82,8 +82,6 @@ async function NationalShinyDex({ slug }: { slug: string }) {
   ]);
   if (!pokedex) notFound();
 
-  const entries: ChecklistEntry[] = pokedex.entries.map((entry) => ({ ...entry, locations: [] }));
-
   return (
     <div className="space-y-10">
       <Hunts hunts={hunts} slug={slug} showGame />
@@ -92,7 +90,8 @@ async function NationalShinyDex({ slug }: { slug: string }) {
         <LivingDex
           versionId={null}
           title="Pokédex National"
-          entries={entries}
+          entries={pokedex.entries}
+          encounters={null}
           captured={speciesIds}
           caughtIn={caughtIn}
           route={[]}

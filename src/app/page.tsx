@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { CurrentGame } from "@/components/current-game";
-import { GameTimeline } from "@/components/game-timeline";
-import { ChevronRightIcon } from "@/components/icons";
-import { PokemonSprite } from "@/components/pokemon-sprite";
-import { cardLink, dexNumber } from "@/components/ui";
-import { NATIONAL_PREVIEW } from "@/lib/data/game-catalog";
-import { getHomeTimeline, getNationalSpeciesCount } from "@/lib/data/games";
-import { NATIONAL_SLUG } from "@/lib/game";
+import { CurrentGame } from "@/features/games/components/current-game";
+import { GameTimeline } from "@/features/games/components/game-timeline";
+import { ChevronRightIcon } from "@/shared/ui/icons";
+import { PokemonSprite } from "@/shared/ui/pokemon-sprite";
+import { cardLink, dexNumber } from "@/shared/ui/ui";
+import { NATIONAL_PREVIEW } from "@/features/games/data/game-catalog";
+import { getHomeTimeline, getNationalSpeciesCount } from "@/features/games/data/games";
+import { NATIONAL_SLUG } from "@/features/games/lib/game";
 
 export default async function HomePage() {
   const [generations, nationalCount] = await Promise.all([getHomeTimeline(), getNationalSpeciesCount()]);

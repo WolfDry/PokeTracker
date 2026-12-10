@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { AuthFormSkeleton } from "@/components/auth-page";
-import { NewHuntForm } from "@/components/shiny-forms";
-import { card } from "@/components/ui";
-import { getGame } from "@/lib/data/games";
-import { loadShinyFormProps } from "@/lib/data/shiny-form";
-import { requireUser } from "@/lib/session";
+import { AuthFormSkeleton } from "@/features/auth/components/auth-page";
+import { NewHuntForm } from "@/features/shiny/components/shiny-forms";
+import { card } from "@/shared/ui/ui";
+import { getGame } from "@/features/games/data/games";
+import { loadShinyFormProps } from "@/features/shiny/data/shiny-form";
+import { requireUser } from "@/server/session";
 import { BackToShinyDex } from "../back-link";
 
 export async function generateMetadata({ params }: PageProps<"/jeu/[slug]/shiny/nouvelle">): Promise<Metadata> {

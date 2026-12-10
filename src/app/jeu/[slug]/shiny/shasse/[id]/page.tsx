@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { HuntDetail } from "@/components/hunt-detail";
-import { PageSkeleton } from "@/components/page-skeleton";
-import { getGame } from "@/lib/data/games";
-import { getHunt } from "@/lib/data/shiny";
-import { requireUser } from "@/lib/session";
-import { huntHref } from "@/lib/shiny";
+import { HuntDetail } from "@/features/shiny/components/hunt-detail";
+import { PageSkeleton } from "@/shared/ui/page-skeleton";
+import { getGame } from "@/features/games/data/games";
+import { getHunt } from "@/features/shiny/data/shiny";
+import { requireUser } from "@/server/session";
+import { huntHref } from "@/features/shiny/lib/shiny";
 import { BackToShinyDex } from "../../back-link";
 
 export async function generateMetadata({ params }: PageProps<"/jeu/[slug]/shiny/shasse/[id]">): Promise<Metadata> {

@@ -1,6 +1,6 @@
-import { auth } from "@/lib/auth";
-import { setHuntCount } from "@/lib/data/shiny";
-import { MAX_HUNT_COUNT } from "@/lib/shiny";
+import { auth } from "@/server/auth";
+import { setHuntCount } from "@/features/shiny/data/shiny";
+import { MAX_HUNT_COUNT } from "@/features/shiny/lib/shiny";
 
 /**
  * Sauvegarde de dernier recours du compteur d'une shasse, envoyée par `navigator.sendBeacon`

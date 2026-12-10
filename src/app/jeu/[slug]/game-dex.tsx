@@ -2,18 +2,18 @@ import "server-only";
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { ChecklistEntry, RouteLocation } from "@/components/living-dex-shared";
-import { chip } from "@/components/ui";
-import { getVersionLocations, getVersionSpeciesLocations, type SpeciesLocation } from "@/lib/data/encounters";
-import { getVersionBySlug } from "@/lib/data/games";
-import { getPokedexBySlug } from "@/lib/data/pokedex";
+import type { RouteLocation } from "@/features/living-dex/lib/shared";
+import { chip } from "@/shared/ui/ui";
+import { getVersionLocations } from "@/features/living-dex/data/encounters";
+import { getVersionBySlug } from "@/features/games/data/games";
+import { getPokedexBySlug } from "@/features/pokedex/data/pokedex";
 
 // Commun au living dex et au shiny dex d'un jeu : le Pokédex choisi (`?dex=`) et où trouver chaque Pokémon.
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 type DexLink = { id: number; slug: string; nameFr: string };
 
-/** Pokédex du jeu à afficher, ses entrées avec leurs lieux de rencontre, et la note de couverture. */
+/** Pokédex du jeu à afficher, ses entrées, le jeu dont télécharger les lieux de rencontre, et la note de couverture. */
 export async function loadGameDex(slug: string, searchParams: SearchParams) {
   const version = await getVersionBySlug(slug);
   if (!version) notFound();
@@ -24,15 +24,13 @@ export async function loadGameDex(slug: string, searchParams: SearchParams) {
   const current = (typeof dex === "string" && pokedexes.find((p) => p.slug === dex)) || pokedexes[0];
   const coverage = version.coverage;
 
-  const [pokedex, locations] = await Promise.all([
-    getPokedexBySlug(current.slug),
-    coverage?.status === "NONE" ? ({} as Record<number, SpeciesLocation[]>) : getVersionSpeciesLocations(version.id),
-  ]);
+  const pokedex = await getPokedexBySlug(current.slug);
   if (!pokedex) notFound();
 
-  const entries: ChecklistEntry[] = pokedex.entries.map((entry) => ({ ...entry, locations: locations[entry.species.id] ?? [] }));
   const coverageNote = coverage?.status === "FULL" ? null : (coverage?.note ?? "Lieux de rencontre indisponibles pour ce jeu.");
-  return { version, pokedexes, current, title: `Pokédex ${pokedex.nameFr}`, entries, coverageNote };
+  // Les lieux de chaque espèce ne partent pas avec la page : le navigateur les télécharge ensuite (`/api/lieux/<jeu>`).
+  const encounters = coverage?.status === "NONE" ? null : version.slug;
+  return { version, pokedexes, current, title: `Pokédex ${pokedex.nameFr}`, entries: pokedex.entries, encounters, coverageNote };
 }
 
 /** Lieux du jeu dans l'ordre où on les découvre, avec leur région : le fil de l'itinéraire du living dex. */

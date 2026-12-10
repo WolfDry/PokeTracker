@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { PlusIcon } from "@/components/icons";
-import { SectionHeader } from "@/components/page-header";
-import { PageSkeleton } from "@/components/page-skeleton";
-import { TeamSprites } from "@/components/team-sprites";
-import { cardLink, notice, primaryButton, smallButton } from "@/components/ui";
-import { getGame } from "@/lib/data/games";
-import { getTeams } from "@/lib/data/teams";
-import { requireUser } from "@/lib/session";
+import { PlusIcon } from "@/shared/ui/icons";
+import { SectionHeader } from "@/shared/ui/page-header";
+import { PageSkeleton } from "@/shared/ui/page-skeleton";
+import { TeamSprites } from "@/features/team/components/team-sprites";
+import { cardLink, notice, primaryButton, smallButton } from "@/shared/ui/ui";
+import { getGame } from "@/features/games/data/games";
+import { getTeams } from "@/features/team/data/teams";
+import { requireUser } from "@/server/session";
 
 export async function generateMetadata({ params }: PageProps<"/jeu/[slug]/equipe">): Promise<Metadata> {
   const { slug } = await params;

@@ -1,12 +1,12 @@
 import "server-only";
 
 import { notFound } from "next/navigation";
-import { TeamEditor } from "@/components/team-editor";
-import { getGame } from "@/lib/data/games";
-import { getTeamBuilderData } from "@/lib/data/team";
-import { encodeTeamSlots, resolveTeamSlots } from "@/lib/data/team-slots";
-import { getTeam } from "@/lib/data/teams";
-import { requireUser } from "@/lib/session";
+import { TeamEditor } from "@/features/team/components/team-editor";
+import { getGame } from "@/features/games/data/games";
+import { getTeamBuilderData } from "@/features/team/data/team";
+import { encodeTeamSlots, resolveTeamSlots } from "@/features/team/data/team-slots";
+import { getTeam } from "@/features/team/data/teams";
+import { requireUser } from "@/server/session";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

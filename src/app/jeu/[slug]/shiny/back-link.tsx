@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { ArrowLeftIcon } from "@/components/icons";
-import { ghostButton, smallButton } from "@/components/ui";
+import { ArrowLeftIcon } from "@/shared/ui/icons";
+import { ghostButton, smallButton } from "@/shared/ui/ui";
 
 /** Retour au shiny dex du jeu, depuis une shasse ou le formulaire de nouvelle shasse. */
 export function BackToShinyDex({ slug }: { slug: string }) {

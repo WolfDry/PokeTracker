@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/server/db";
 
 // Vérification rapide que la base répond et que les données sont importées.
 export async function GET() {

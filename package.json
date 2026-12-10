@@ -6,18 +6,23 @@
     "node": ">=20.9"
   },
   "scripts": {
+    "predev": "npm run sprites:mini",
     "dev": "next dev -p 8080",
+    "prebuild": "npm run sprites:mini",
     "build": "next build",
-    "vercel-build": "prisma migrate deploy && next build",
+    "vercel-build": "prisma migrate deploy && npm run sprites:mini && next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
-    "import:data": "tsx scripts/import/index.ts"
+    "import:data": "tsx scripts/import/index.ts",
+    "sprites:mini": "tsx scripts/sprites/thumbnails.ts",
+    "perf:mesures": "node scripts/perf/mesures.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.0",
@@ -33,7 +38,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
+    "@types/node": "^22.20.7",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -41,11 +46,13 @@
     "dotenv": "^17.4.2",
     "eslint": "^9",
     "eslint-config-next": "16.3.5",
+    "playwright": "^1.65.2",
     "prisma": "^7.10.0",
     "sharp": "^0.35.4",
     "tailwindcss": "^4",
     "tsx": "^4.23.13",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   },
   "allowScripts": {
     "@prisma/engines": true,

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { secondaryButton } from "@/components/ui";
+import { secondaryButton } from "@/shared/ui/ui";
 
 export default function NotFound() {
   return (

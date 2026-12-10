@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { type ComponentType, type ReactNode, Suspense } from "react";
-import { HuntSummaryRow } from "@/components/hunt-counter";
-import { ArrowRightIcon, BallIcon, PlusIcon, StarIcon, TeamIcon } from "@/components/icons";
-import { PokemonSprite } from "@/components/pokemon-sprite";
-import { type DexProgress, getDexProgress, getNationalCaptures, getRecentCaptures, type RecentCapture } from "@/lib/data/captures";
-import { getGame, getNationalSpeciesCount } from "@/lib/data/games";
-import { getPokedexBySlug, getPokemonSpecies, getVersionPokedexes } from "@/lib/data/pokedex";
-import { getGameHunts, getHunts, getRecentShinies, getShinySpeciesIds } from "@/lib/data/shiny";
-import { getTeams } from "@/lib/data/teams";
-import type { Game } from "@/lib/game";
-import { requireUser } from "@/lib/session";
-import { newHuntHref } from "@/lib/shiny";
-import { teamPokemonIds } from "@/lib/team";
+import { HuntSummaryRow } from "@/features/shiny/components/hunt-counter";
+import { ArrowRightIcon, BallIcon, PlusIcon, StarIcon, TeamIcon } from "@/shared/ui/icons";
+import { PokemonSprite } from "@/shared/ui/pokemon-sprite";
+import { type DexProgress, getDexProgress, getNationalCaptures, getRecentCaptures, type RecentCapture } from "@/features/living-dex/data/captures";
+import { getGame, getNationalSpeciesCount } from "@/features/games/data/games";
+import { getPokedexBySlug, getPokemonSpecies, getVersionPokedexes } from "@/features/pokedex/data/pokedex";
+import { getGameHunts, getHunts, getRecentShinies, getShinySpeciesIds } from "@/features/shiny/data/shiny";
+import { getTeams } from "@/features/team/data/teams";
+import type { Game } from "@/features/games/lib/game";
+import { requireUser } from "@/server/session";
+import { newHuntHref } from "@/features/shiny/lib/shiny";
+import { teamPokemonIds } from "@/features/team/lib/team";
 
 export async function generateMetadata({ params }: PageProps<"/jeu/[slug]">): Promise<Metadata> {
   const { slug } = await params;

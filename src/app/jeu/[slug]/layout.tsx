@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { GameSync } from "@/components/game-sync";
-import { GameTabs } from "@/components/game-tabs";
-import { PokemonSprite } from "@/components/pokemon-sprite";
-import { dexNumber, pillButton } from "@/components/ui";
-import { gameTintStyle } from "@/lib/data/game-catalog";
-import { type GameBranding, getGame, getGameBranding, getGameOptions } from "@/lib/data/games";
-import { NATIONAL_SLUG } from "@/lib/game";
+import { GameSync } from "@/features/games/components/game-sync";
+import { GameTabs } from "@/features/games/components/game-tabs";
+import { PokemonSprite } from "@/shared/ui/pokemon-sprite";
+import { dexNumber, pillButton } from "@/shared/ui/ui";
+import { gameTintStyle } from "@/features/games/data/game-catalog";
+import { type GameBranding, getGame, getGameBranding, getGameOptions } from "@/features/games/data/games";
+import { NATIONAL_SLUG } from "@/features/games/lib/game";
 
 // Ici plutôt que dans la page : les paramètres valent pour le résumé et pour chaque onglet.
 export async function generateStaticParams() {

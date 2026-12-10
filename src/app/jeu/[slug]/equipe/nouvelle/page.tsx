@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { PageSkeleton } from "@/components/page-skeleton";
-import { getGame } from "@/lib/data/games";
+import { PageSkeleton } from "@/shared/ui/page-skeleton";
+import { getGame } from "@/features/games/data/games";
 import { TeamEditorPage } from "../editor";
 
 export async function generateMetadata({ params }: PageProps<"/jeu/[slug]/equipe/nouvelle">): Promise<Metadata> {

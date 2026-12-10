@@ -17,7 +17,7 @@ import { bool, humanize, int, loadCsv, localized, uniqueBy, type Row } from "./c
 import { createPool, insertRows, type Rows } from "./db";
 import { evolutionConditionFr, formConditionFr } from "./evolutions";
 import { conditionValueLabelFr, LOCATION_LABELS_FR, METHOD_LABELS_FR, VERSION_LABELS_FR } from "./labels";
-import { downloadFormSprites, downloadSprites } from "./sprites";
+import { downloadFormSprites, downloadSprites, generateThumbnails } from "./sprites";
 import { STARTER_CHOICES } from "./starters";
 
 const args = new Set(process.argv.slice(2));
@@ -680,6 +680,7 @@ async function main() {
     console.log("\nTéléchargement des sprites…");
     await downloadSprites(data.pokemons.map((p) => p.id as number));
     await downloadFormSprites(data.cosmeticFormSprites);
+    await generateThumbnails();
   }
 
   console.log(`\nTerminé en ${((Date.now() - start) / 1000).toFixed(0)}s.`);
