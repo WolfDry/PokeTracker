@@ -17,7 +17,8 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
-    "import:data": "tsx scripts/import/index.ts"
+    "import:data": "tsx scripts/import/index.ts",
+    "perf:mesures": "node scripts/perf/mesures.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.0",
@@ -41,6 +42,7 @@
     "dotenv": "^17.4.2",
     "eslint": "^9",
     "eslint-config-next": "16.3.5",
+    "playwright": "^1.65.2",
     "prisma": "^7.10.0",
     "sharp": "^0.35.4",
     "tailwindcss": "^4",
