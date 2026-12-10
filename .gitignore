@@ -20,6 +20,9 @@
 # production
 /build
 
+# vignettes des sprites, générées par `npm run sprites:mini` (dev, build, vercel-build)
+/public/sprites/mini/
+
 # misc
 .DS_Store
 *.pem

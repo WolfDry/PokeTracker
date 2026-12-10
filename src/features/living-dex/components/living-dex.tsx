@@ -1,6 +1,7 @@
 "use client";
 
-import { type ComponentType, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentType, memo, useEffect, useMemo, useRef, useState } from "react";
+import { useStableCallback } from "@/shared/lib/use-stable-callback";
 import { BoxesIcon, CheckIcon, EyeIcon, EyeOffIcon, MosaicIcon, RouteIcon, SearchIcon, StarIcon } from "@/shared/ui/icons";
 import { LivingDexBoxes } from "@/features/living-dex/components/living-dex-boxes";
 import { LivingDexPanel } from "@/features/living-dex/components/living-dex-panel";
@@ -161,6 +162,8 @@ export function LivingDex({ versionId, title, entries: dexEntries, captured, enc
     if (quick && !readOnly) toggle(entry);
     else setSheetOpen(true);
   };
+  // Même fonction à chaque rendu : les cases mémoïsées de la mosaïque ne se redessinent pas pour rien.
+  const onPick = useStableCallback(pick);
   const changeView = (next: LivingDexView) => {
     storeView(page, next);
     setSheetOpen(false);
@@ -408,7 +411,7 @@ export function LivingDex({ versionId, title, entries: dexEntries, captured, enc
               shiny={Boolean(shiny)}
               revealed={Boolean(shiny) && spoilers.shinyRevealed}
               wording={wording}
-              onPick={pick}
+              onPick={onPick}
             />
           )}
           {view === "boites" && (
@@ -503,46 +506,94 @@ function Mosaic({
   /** Shiny dex, spoilers révélés : les manquants gardent leurs couleurs chromatiques, simplement estompés. */
   revealed: boolean;
   wording: Wording;
+  /** Fonction stable (`useStableCallback`) : les cases sont mémoïsées. */
   onPick: (entry: ChecklistEntry) => void;
 }) {
   if (entries.length === 0) return <p className="text-ink-2">Aucun Pokémon ne correspond.</p>;
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(76px,1fr))] gap-2 sm:grid-cols-[repeat(auto-fill,minmax(84px,1fr))]">
       {entries.map((entry) => {
-        const caught = isCaught(entry);
-        const hunting = isHunting(entry);
-        const selected = entry.species.id === selectedId;
         const progress = formsProgress(entry);
         return (
-          <li key={entry.species.id}>
-            <button
-              type="button"
-              onClick={() => onPick(entry)}
-              aria-pressed={quick ? caught : selected}
-              aria-label={pickLabel(entry.species.nameFr, caught, quick, wording, hunting, progress)}
-              title={entry.species.nameFr}
-              className={`relative flex aspect-square w-full flex-col items-center justify-center rounded-2xl border bg-surface px-1 pt-1.5 pb-1 transition-colors ${selected ? "border-game ring-1 ring-game ring-inset" : "border-line hover:border-line-strong"
-                }`}
-            >
-              {caught && (
-                <span aria-hidden className="absolute top-1.5 right-1.5 grid size-4 place-items-center rounded-full bg-game text-on-game">
-                  <CheckIcon size={10} strokeWidth={3} />
-                </span>
-              )}
-              {hunting && <StarIcon size={14} className="absolute top-1.5 left-1.5 fill-shiny text-shiny" />}
-              {progress && <FormsBadge {...progress} className="top-1.5 left-1.5" />}
-              <DexSprite
-                entry={entry}
-                caught={caught}
-                shiny={shiny}
-                size={96}
-                className={`size-[72%] object-contain transition ${caught ? "" : revealed ? "opacity-40" : "opacity-30 grayscale"}`}
-              />
-              <span className="font-mono text-[10px] leading-3 text-ink-3">{dexNumber(entry.number)}</span>
-            </button>
-          </li>
+          <MosaicTile
+            key={entry.species.id}
+            entry={entry}
+            caught={isCaught(entry)}
+            hunting={isHunting(entry)}
+            selected={entry.species.id === selectedId}
+            formsCaught={progress?.caught ?? null}
+            formsTotal={progress?.total ?? null}
+            quick={quick}
+            shiny={shiny}
+            revealed={revealed}
+            wording={wording}
+            onPick={onPick}
+          />
         );
       })}
     </ul>
   );
 }
+
+/**
+ * Une case de la mosaïque. Mémoïsée, avec seulement des valeurs simples en props : cocher un Pokémon ne redessine
+ * que sa case (et celle qui perd la sélection), pas les centaines d'autres. Hors de l'écran, le navigateur saute
+ * son rendu (`content-visibility`) jusqu'à ce qu'on y fasse défiler.
+ */
+const MosaicTile = memo(function MosaicTile({
+  entry,
+  caught,
+  hunting,
+  selected,
+  formsCaught,
+  formsTotal,
+  quick,
+  shiny,
+  revealed,
+  wording,
+  onPick,
+}: {
+  entry: ChecklistEntry;
+  caught: boolean;
+  hunting: boolean;
+  selected: boolean;
+  formsCaught: number | null;
+  formsTotal: number | null;
+  quick: boolean;
+  shiny: boolean;
+  revealed: boolean;
+  wording: Wording;
+  onPick: (entry: ChecklistEntry) => void;
+}) {
+  const progress = formsCaught === null || formsTotal === null ? null : { caught: formsCaught, total: formsTotal };
+  return (
+    <li className="[contain-intrinsic-size:auto_84px] [content-visibility:auto]">
+      <button
+        type="button"
+        onClick={() => onPick(entry)}
+        aria-pressed={quick ? caught : selected}
+        aria-label={pickLabel(entry.species.nameFr, caught, quick, wording, hunting, progress)}
+        title={entry.species.nameFr}
+        className={`relative flex aspect-square w-full flex-col items-center justify-center rounded-2xl border bg-surface px-1 pt-1.5 pb-1 transition-colors ${selected ? "border-game ring-1 ring-game ring-inset" : "border-line hover:border-line-strong"
+          }`}
+      >
+        {caught && (
+          <span aria-hidden className="absolute top-1.5 right-1.5 grid size-4 place-items-center rounded-full bg-game text-on-game">
+            <CheckIcon size={10} strokeWidth={3} />
+          </span>
+        )}
+        {hunting && <StarIcon size={14} className="absolute top-1.5 left-1.5 fill-shiny text-shiny" />}
+        {progress && <FormsBadge {...progress} className="top-1.5 left-1.5" />}
+        {/* Affiché vers 55 à 60 px : la vignette 128 px suffit. */}
+        <DexSprite
+          entry={entry}
+          caught={caught}
+          shiny={shiny}
+          size={64}
+          className={`size-[72%] object-contain transition ${caught ? "" : revealed ? "opacity-40" : "opacity-30 grayscale"}`}
+        />
+        <span className="font-mono text-[10px] leading-3 text-ink-3">{dexNumber(entry.number)}</span>
+      </button>
+    </li>
+  );
+});

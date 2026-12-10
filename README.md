@@ -164,6 +164,7 @@ Le workflow « CI » (lint + types) tourne à chaque push ; le build complet est
 | `npm run db:deploy` | Applique les migrations en prod |
 | `npm run db:studio` | Interface Prisma Studio |
 | `npm run import:data` | Import des données PokeAPI + sprites |
+| `npm run sprites:mini` | Vignettes 128 px des sprites pour les grilles (`public/sprites/mini`, non versionné) ; lancé tout seul par `dev`, `build` et `vercel-build` |
 
 ## Structure
 
