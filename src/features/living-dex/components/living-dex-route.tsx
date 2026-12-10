@@ -21,7 +21,7 @@ import type { SpeciesArea, SpeciesLocation } from "@/features/living-dex/data/en
 type Props = {
   /** Pokémon du Pokédex, déjà filtrés par la recherche. */
   entries: ChecklistEntry[];
-  captured: Set<number>;
+  captured: ReadonlySet<number>;
   route: RouteLocation[];
   /** Lieux où tout est attrapé réduits à leur nom. */
   hideDone: boolean;
@@ -114,7 +114,7 @@ export function LivingDexRoute(props: Props) {
 }
 
 /** Équipe suivie, lue par les cartes sans passer par chaque niveau de l'itinéraire. */
-const TeamContext = createContext<{ marks: Map<number, TeamMark>; captured: Set<number>; onCatchFor: Props["onCatchFor"] }>({
+const TeamContext = createContext<{ marks: Map<number, TeamMark>; captured: ReadonlySet<number>; onCatchFor: Props["onCatchFor"] }>({
   marks: new Map(),
   captured: new Set(),
   onCatchFor: () => {},
@@ -282,12 +282,12 @@ const isGiftOnly = (area: SpeciesArea) => area.rates.every((rate) => rate.method
  * Pokémon à attraper dans une zone : pas encore attrapé, et pas un starter non choisi qu'on ne peut y obtenir qu'en cadeau
  * (un starter qu'on croise aussi à l'état sauvage reste à attraper là où on le croise).
  */
-const isToCatch = (entry: ChecklistEntry, area: SpeciesArea, captured: Set<number>, unchosen: Set<number>) =>
+const isToCatch = (entry: ChecklistEntry, area: SpeciesArea, captured: ReadonlySet<number>, unchosen: Set<number>) =>
   !captured.has(entry.species.id) && !(unchosen.has(entry.species.id) && isGiftOnly(area));
 
 type ZoneProps = {
   zone: Zone;
-  captured: Set<number>;
+  captured: ReadonlySet<number>;
   /** Starters non choisis : grisés après les Pokémon à attraper. */
   unchosen: Set<number>;
   /** Tous les starters du jeu : « Starter au choix » tant qu'aucun n'est pris. */

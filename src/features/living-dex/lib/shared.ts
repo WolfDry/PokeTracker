@@ -14,7 +14,7 @@ export type RouteLocation = { id: number; region: string };
  * Starters écartés : dans chaque groupe de starters du jeu (`starterChoices`), dès qu'un est attrapé, les autres
  * non attrapés ne sont plus proposés (« starter non choisi »).
  */
-export function unchosenStarters(groups: number[][], captured: Set<number>): Set<number> {
+export function unchosenStarters(groups: number[][], captured: ReadonlySet<number>): Set<number> {
   const unchosen = new Set<number>();
   for (const group of groups) {
     if (!group.some((id) => captured.has(id))) continue;

@@ -34,7 +34,7 @@ type Props = {
   forms?: CapturableForm[];
   /** Forme par défaut, en tête de la grille des formes : cochée avec l'espèce. Absente si le jeu ne l'a pas. */
   baseForm?: BaseForm | null;
-  capturedForms?: Set<string>;
+  capturedForms?: ReadonlySet<string>;
   onToggleForm?: (form: string) => void;
   onToggle: () => void;
   onStep: (delta: number) => void;
@@ -248,7 +248,7 @@ function FormsGrid({
   speciesName: string;
   base: { form: BaseForm; caught: boolean; onToggle: () => void } | null;
   forms: CapturableForm[];
-  captured: Set<string>;
+  captured: ReadonlySet<string>;
   readOnly: boolean;
   onToggle?: (form: string) => void;
 }) {

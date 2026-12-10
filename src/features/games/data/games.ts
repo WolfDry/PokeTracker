@@ -201,3 +201,11 @@ export async function getGameOptions() {
     .map((g) => ({ id: g.id, nameFr: g.nameFr, versions: g.versions.filter((v) => !isDlcVersion(v.slug)).map(({ id, slug, nameFr }) => ({ id, slug, nameFr })) }))
     .filter((g) => g.versions.length > 0);
 }
+
+/** Noms de tous les jeux, dans l'ordre des ids : « Attrapé dans » du dex National, calculé côté client. */
+export async function getVersionNames() {
+  cacheLife("max");
+  cacheTag("reference");
+
+  return prisma.version.findMany({ orderBy: { id: "asc" }, select: { id: true, nameFr: true } });
+}

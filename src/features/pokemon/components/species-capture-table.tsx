@@ -1,10 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
 import { CheckIcon } from "@/shared/ui/icons";
 import { PokemonSprite } from "@/shared/ui/pokemon-sprite";
 import { card } from "@/shared/ui/ui";
-import { useOptimisticSet } from "@/features/living-dex/hooks/use-captures";
+import { cellKey, useCollectionCells, useCollectionToggle } from "@/features/collection/hooks/use-collection";
 import { toggleCaptureAction, toggleFormCaptureAction } from "@/features/living-dex/actions";
 import { type CapturableForm, type GameFormScope, isFormInGame } from "@/features/pokedex/lib/forms";
 
@@ -26,47 +25,28 @@ type Props = {
   capturedForms: { versionId: number; form: string }[];
 };
 
-const cellKey = (versionId: number, form: string) => `${versionId}:${form}`;
-
 /**
  * Fiche Pokémon d'une espèce à formes (Prismillon, Zarbi…) : une ligne par forme, une colonne par jeu, chaque case
  * cochable. La première ligne est l'espèce elle-même, comptée dans le living dex.
  */
 export function SpeciesCaptureTable({ speciesId, speciesName, base, versions, forms, scopes, captured, capturedForms }: Props) {
-  // Resynchronisés avec le serveur : une coche faite dans le living dex apparaît sans rafraîchir.
-  const { items: species, set: setSpecies } = useOptimisticSet(captured, speciesId);
-  const { items: cells, set: setCell } = useOptimisticSet(
-    capturedForms.map((c) => cellKey(c.versionId, c.form)),
-    speciesId,
+  // Lus dans la collection de l'utilisateur : une coche faite dans le living dex apparaît sans rafraîchir, et inversement.
+  const species = useCollectionCells("captures", [speciesId], captured.map((versionId) => ({ versionId, item: speciesId })));
+  const cells = useCollectionCells(
+    "forms",
+    forms.map((form) => form.key),
+    capturedForms.map((c) => ({ versionId: c.versionId, item: c.form })),
   );
-  const [error, setError] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
+  const { toggle: run, error } = useCollectionToggle();
 
   const toggleSpecies = (versionId: number) => {
-    const value = !species.has(versionId);
-    setSpecies(versionId, value);
-    setError(null);
-    startTransition(async () => {
-      const result = await toggleCaptureAction(versionId, speciesId, value);
-      if (!result.ok) {
-        setSpecies(versionId, !value);
-        setError(result.error);
-      }
-    });
+    const value = !species.has(cellKey(versionId, speciesId));
+    run("captures", versionId, speciesId, value, () => toggleCaptureAction(versionId, speciesId, value));
   };
 
   const toggleForm = (versionId: number, form: string) => {
-    const key = cellKey(versionId, form);
-    const value = !cells.has(key);
-    setCell(key, value);
-    setError(null);
-    startTransition(async () => {
-      const result = await toggleFormCaptureAction(versionId, speciesId, form, value);
-      if (!result.ok) {
-        setCell(key, !value);
-        setError(result.error);
-      }
-    });
+    const value = !cells.has(cellKey(versionId, form));
+    run("forms", versionId, form, value, () => toggleFormCaptureAction(versionId, speciesId, form, value));
   };
 
   const rows = [
@@ -107,7 +87,7 @@ export function SpeciesCaptureTable({ speciesId, speciesName, base, versions, fo
                       </td>
                     );
                   }
-                  const caught = row.key === "base" ? species.has(version.id) : cells.has(cellKey(version.id, row.key));
+                  const caught = row.key === "base" ? species.has(cellKey(version.id, speciesId)) : cells.has(cellKey(version.id, row.key));
                   return (
                     <td key={version.id} className="px-1.5 py-1 text-center">
                       <button

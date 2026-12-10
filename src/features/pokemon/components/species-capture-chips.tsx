@@ -1,9 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
 import { CheckIcon } from "@/shared/ui/icons";
 import { chip } from "@/shared/ui/ui";
-import { useOptimisticSet } from "@/features/living-dex/hooks/use-captures";
+import { cellKey, useCollectionCells, useCollectionToggle } from "@/features/collection/hooks/use-collection";
 import { toggleCaptureAction } from "@/features/living-dex/actions";
 
 type Version = { id: number; slug: string; nameFr: string };
@@ -18,29 +17,20 @@ type Props = {
 
 /** Fiche Pokémon : une chip par jeu, cliquable pour cocher / décocher la capture (optimiste). */
 export function SpeciesCaptureChips({ speciesId, versions, captured }: Props) {
-  // Resynchronisé avec le serveur : une coche faite dans le living dex apparaît sans rafraîchir.
-  const { items: set, set: update } = useOptimisticSet(captured, speciesId);
-  const [error, setError] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
+  // Lu dans la collection de l'utilisateur : une coche faite dans le living dex apparaît sans rafraîchir, et inversement.
+  const cells = useCollectionCells("captures", [speciesId], captured.map((versionId) => ({ versionId, item: speciesId })));
+  const { toggle: run, error } = useCollectionToggle();
 
   const toggle = (versionId: number) => {
-    const value = !set.has(versionId);
-    update(versionId, value);
-    setError(null);
-    startTransition(async () => {
-      const result = await toggleCaptureAction(versionId, speciesId, value);
-      if (!result.ok) {
-        update(versionId, !value);
-        setError(result.error);
-      }
-    });
+    const value = !cells.has(cellKey(versionId, speciesId));
+    run("captures", versionId, speciesId, value, () => toggleCaptureAction(versionId, speciesId, value));
   };
 
   return (
     <div className="space-y-2">
       <ul className="flex flex-wrap gap-2">
         {versions.map((version) => {
-          const caught = set.has(version.id);
+          const caught = cells.has(cellKey(version.id, speciesId));
           return (
             <li key={version.id}>
               <button type="button" onClick={() => toggle(version.id)} aria-pressed={caught} className={chip(caught)}>

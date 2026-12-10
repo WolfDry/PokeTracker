@@ -8,7 +8,7 @@ import { dexNumber } from "@/shared/ui/ui";
 
 type Props = {
   entries: ChecklistEntry[];
-  captured: Set<number>;
+  captured: ReadonlySet<number>;
   /** Recherche et filtre : les cases qui ne correspondent pas s'estompent, le rangement reste visible. */
   matches: (entry: ChecklistEntry) => boolean;
   /** Shiny dex : shasse en cours sur un shiny manquant, repérée d'une étoile. */

@@ -20,7 +20,7 @@ import { chip, chipCount, dexNumber } from "@/shared/ui/ui";
 import { useCaptures, useFormCaptures } from "@/features/living-dex/hooks/use-captures";
 import type { BaseForm, CapturableForm } from "@/features/pokedex/lib/forms";
 import type { ShinyDexMeta } from "@/features/shiny/data/shiny";
-import { toggleShinyAction } from "@/features/shiny/actions";
+import { useCaughtIn } from "@/features/collection/hooks/use-collection";
 import { type LivingDexView, useLivingDexStore } from "@/features/living-dex/store";
 import { useSpoilerStore } from "@/features/shiny/store";
 
@@ -54,6 +54,8 @@ export type FormsProgress = { caught: number; total: number } | null;
 
 type Filter = "all" | "missing" | "caught";
 
+const NO_FORMS: string[] = [];
+
 const VIEWS: { id: LivingDexView; label: string; icon: ComponentType<{ size?: number; className?: string }> }[] = [
   { id: "mosaique", label: "Mosaïque", icon: MosaicIcon },
   { id: "boites", label: "Boîtes", icon: BoxesIcon },
@@ -72,8 +74,10 @@ const normalize = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}
 export function LivingDex({ versionId, title, entries, captured, coverageNote, caughtIn, route, shiny, forms, starters = [], teams = [], focus }: Props) {
   const readOnly = versionId === null;
   const wording: Wording = shiny ? WORDING.shiny : WORDING.captures;
-  const captures = useCaptures(versionId ?? 0, captured, shiny ? toggleShinyAction : undefined);
-  const formCaptures = useFormCaptures(versionId ?? 0, forms?.captured ?? []);
+  const captures = useCaptures(shiny ? "shinies" : "captures", versionId, captured);
+  const formCaptures = useFormCaptures(versionId, forms?.captured ?? NO_FORMS);
+  // National : jeux de chaque espèce, recalculés depuis la collection (une coche faite ailleurs s'y voit tout de suite).
+  const gamesOf = useCaughtIn(shiny ? "shinies" : "captures", caughtIn);
   const spoilers = useSpoilerStore();
   const page = shiny ? "shiny" : "captures";
   const storedView = useLivingDexStore((state) => state.views[page]);
@@ -431,7 +435,7 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
             index={selectedIndex}
             caught={isCaught(selected)}
             readOnly={readOnly}
-            caughtIn={caughtIn?.[selected.species.id]}
+            caughtIn={gamesOf?.[selected.species.id]}
             coverageNote={coverageNote}
             ranks={ranks}
             wording={wording}
