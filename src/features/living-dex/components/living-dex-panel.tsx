@@ -25,6 +25,8 @@ type Props = {
   readOnly: boolean;
   caughtIn?: string[];
   coverageNote: string | null;
+  /** Lieux du jeu encore en téléchargement. */
+  locationsPending?: boolean;
   /** Rang de chaque lieu dans la progression du jeu : les lieux s'affichent dans l'ordre où on les atteint. */
   ranks: Map<number, number>;
   wording: Wording;
@@ -53,6 +55,7 @@ export function LivingDexPanel({
   readOnly,
   caughtIn,
   coverageNote,
+  locationsPending = false,
   ranks,
   wording,
   shiny,
@@ -168,6 +171,8 @@ export function LivingDexPanel({
           <p className="mb-1.5 t-caption font-bold">{readOnly ? wording.caughtIn : "Où le trouver"}</p>
           {readOnly ? (
             <p className="t-small text-ink-2">{caught ? (caughtIn?.join(", ") ?? "—") : wording.notYet}</p>
+          ) : locationsPending ? (
+            <p className="t-small text-ink-2">Chargement des lieux…</p>
           ) : locations.length === 0 ? (
             <p className="t-small text-ink-2">
               {coverageNote

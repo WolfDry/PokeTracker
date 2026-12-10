@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import type { ChecklistEntry, RouteTeam } from "@/features/living-dex/lib/shared";
+import type { RouteTeam } from "@/features/living-dex/lib/shared";
 import { LivingDex } from "@/features/living-dex/components/living-dex";
 import { PageSkeleton } from "@/shared/ui/page-skeleton";
 import { getCapturedForms, getCapturedSpeciesIds, getNationalCaptures, getNationalFormCaptures } from "@/features/living-dex/data/captures";
@@ -37,7 +37,7 @@ export default async function Page({ params, searchParams }: PageProps<"/jeu/[sl
 /** Living dex d'un jeu : un Pokédex du jeu à la fois, en mosaïque, en boîtes ou lieu par lieu, cochable. */
 async function VersionDex({ slug, searchParams }: { slug: string; searchParams: PageProps<"/jeu/[slug]/captures">["searchParams"] }) {
   const user = await requireUser(`/jeu/${slug}/captures`);
-  const { version, pokedexes, current, title, entries, coverageNote } = await loadGameDex(slug, searchParams);
+  const { version, pokedexes, current, title, entries, encounters, coverageNote } = await loadGameDex(slug, searchParams);
   // Lien « Où le trouver » de la fiche Pokémon : `?pokemon=25&lieu=123`.
   const { pokemon, lieu } = await searchParams;
   const focus = typeof pokemon === "string" && typeof lieu === "string" ? { speciesId: Number(pokemon), locationId: Number(lieu) } : undefined;
@@ -82,6 +82,7 @@ async function VersionDex({ slug, searchParams }: { slug: string; searchParams: 
         versionId={version.id}
         title={title}
         entries={entries}
+        encounters={encounters}
         captured={captured}
         coverageNote={coverageNote}
         route={route}
@@ -106,13 +107,12 @@ async function NationalDex({ slug }: { slug: string }) {
   ]);
   if (!pokedex) notFound();
 
-  const entries: ChecklistEntry[] = pokedex.entries.map((entry) => ({ ...entry, locations: [] }));
-
   return (
     <LivingDex
       versionId={null}
       title="Pokédex National"
-      entries={entries}
+      entries={pokedex.entries}
+      encounters={null}
       captured={speciesIds}
       caughtIn={caughtIn}
       route={[]}

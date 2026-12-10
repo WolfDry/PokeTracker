@@ -21,6 +21,8 @@ import { useCaptures, useFormCaptures } from "@/features/living-dex/hooks/use-ca
 import type { BaseForm, CapturableForm } from "@/features/pokedex/lib/forms";
 import type { ShinyDexMeta } from "@/features/shiny/data/shiny";
 import { useCaughtIn } from "@/features/collection/hooks/use-collection";
+import { useGameLocations } from "@/features/living-dex/hooks/use-game-locations";
+import type { PokedexGridEntry } from "@/features/pokedex/data/pokedex";
 import { type LivingDexView, useLivingDexStore } from "@/features/living-dex/store";
 import { useSpoilerStore } from "@/features/shiny/store";
 
@@ -29,8 +31,10 @@ type Props = {
   versionId: number | null;
   /** « Pokédex de Johto », au-dessus du compteur. */
   title: string;
-  entries: ChecklistEntry[];
+  entries: PokedexGridEntry[];
   captured: number[];
+  /** Jeu dont on télécharge les lieux de rencontre après l'affichage (`/api/lieux/<slug>`) ; `null` : aucun (National, jeu sans données). */
+  encounters: string | null;
   /** Message si PokeAPI n'a pas (toutes) les rencontres de ce jeu. */
   coverageNote: string | null;
   /** National : jeux où chaque espèce est attrapée, à la place des lieux. */
@@ -55,6 +59,7 @@ export type FormsProgress = { caught: number; total: number } | null;
 type Filter = "all" | "missing" | "caught";
 
 const NO_FORMS: string[] = [];
+const NO_LOCATIONS: ChecklistEntry["locations"] = [];
 
 const VIEWS: { id: LivingDexView; label: string; icon: ComponentType<{ size?: number; className?: string }> }[] = [
   { id: "mosaique", label: "Mosaïque", icon: MosaicIcon },
@@ -71,8 +76,13 @@ const normalize = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}
  * seulement). La recherche, les coches, la coche rapide, le Pokémon sélectionné et son panneau de détail sont
  * communs aux trois vues.
  */
-export function LivingDex({ versionId, title, entries, captured, coverageNote, caughtIn, route, shiny, forms, starters = [], teams = [], focus }: Props) {
+export function LivingDex({ versionId, title, entries: dexEntries, captured, encounters, coverageNote, caughtIn, route, shiny, forms, starters = [], teams = [], focus }: Props) {
   const readOnly = versionId === null;
+  const { locations, error: locationsError } = useGameLocations(encounters);
+  const entries: ChecklistEntry[] = useMemo(
+    () => dexEntries.map((entry) => ({ ...entry, locations: locations?.[entry.species.id] ?? NO_LOCATIONS })),
+    [dexEntries, locations],
+  );
   const wording: Wording = shiny ? WORDING.shiny : WORDING.captures;
   const captures = useCaptures(shiny ? "shinies" : "captures", versionId, captured);
   const formCaptures = useFormCaptures(versionId, forms?.captured ?? NO_FORMS);
@@ -91,7 +101,8 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
   const marks = useMemo(() => teamMarks(followedTeam), [followedTeam]);
   const [teamOnly, setTeamOnly] = useState(false);
   // Pas d'itinéraire au shiny dex ni sans lieux de rencontre (National, jeux sans données) : on retombe sur la mosaïque.
-  const hasRoute = !readOnly && !shiny && entries.some((entry) => entry.locations.length > 0);
+  // Tant que les lieux arrivent, on garde l'itinéraire (pas de bascule de vue) ; ensuite, seulement s'il a des lieux.
+  const hasRoute = !readOnly && !shiny && encounters !== null && (locations === null || entries.some((entry) => entry.locations.length > 0));
   const view: LivingDexView = storedView === "itineraire" && !hasRoute ? "mosaique" : storedView;
   const views = hasRoute ? VIEWS : VIEWS.filter((v) => v.id !== "itineraire");
 
@@ -196,9 +207,13 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
     requestAnimationFrame(scrollToTarget);
   };
   const goToLocation = (locationId: number) => revealLocation(selected?.locations.find((l) => l.id === locationId), locationId);
-  // Lien de la fiche Pokémon : une seule fois, après le chargement des préférences du navigateur (vue, méthodes).
+  // Lien de la fiche Pokémon : une seule fois, après le chargement des préférences du navigateur (vue, méthodes)
+  // et des lieux du jeu.
+  const focusDone = useRef(false);
+  const locationsReady = locations !== null;
   useEffect(() => {
-    if (!focus || !hasRoute) return;
+    if (!focus || !hasRoute || !locationsReady || focusDone.current) return;
+    focusDone.current = true;
     const entry = entries.find((e) => e.species.id === focus.speciesId);
     const reveal = () => {
       if (entry) setSelectedId(entry.species.id);
@@ -207,8 +222,8 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
     if (!useLivingDexStore.persist.hasHydrated()) return useLivingDexStore.persist.onFinishHydration(reveal);
     const frame = requestAnimationFrame(reveal);
     return () => cancelAnimationFrame(frame);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- à l'arrivée sur la page seulement
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- à l'arrivée sur la page seulement, lieux compris
+  }, [locationsReady]);
   // Après un rendu (vue ou filtres changés) : le lieu demandé est maintenant affiché.
   useEffect(scrollToTarget);
 
@@ -372,6 +387,11 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
             {captures.error ?? formCaptures.error}
           </p>
         )}
+        {locationsError && (
+          <p role="alert" className="t-small text-danger">
+            Impossible de charger les lieux de rencontre pour le moment.
+          </p>
+        )}
         {coverageNote && <p className="t-small text-ink-2">{coverageNote}</p>}
       </div>
 
@@ -407,7 +427,8 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
               onPick={pick}
             />
           )}
-          {view === "itineraire" && (
+          {view === "itineraire" && locations === null && <p className="text-ink-2">Chargement des lieux…</p>}
+          {view === "itineraire" && locations !== null && (
             <LivingDexRoute
               entries={entries.filter(matchesQuery)}
               captured={captures.captured}
@@ -437,6 +458,7 @@ export function LivingDex({ versionId, title, entries, captured, coverageNote, c
             readOnly={readOnly}
             caughtIn={gamesOf?.[selected.species.id]}
             coverageNote={coverageNote}
+            locationsPending={locations === null}
             ranks={ranks}
             wording={wording}
             shiny={shiny && { gameSlug: shiny.gameSlug, meta: shiny.meta[selected.species.id] }}
