@@ -4,7 +4,7 @@
 > Encre chaude sur papier, une seule famille typographique, la couleur réservée aux sprites et aux types. L'interface s'efface pour laisser la place aux Pokémon.
 
 Canvas visuel (fondations, composants, écrans) : <https://claude.ai/code/artifact/dae487c0-1d9e-4242-8ab7-1427313482f6>
-Implémentation : tokens dans [`src/app/globals.css`](../src/app/globals.css), classes partagées dans [`src/components/ui.ts`](../src/components/ui.ts), icônes dans [`src/components/icons.tsx`](../src/components/icons.tsx).
+Implémentation : tokens dans [`src/app/globals.css`](../src/app/globals.css), classes partagées dans [`src/shared/ui/ui.ts`](../src/shared/ui/ui.ts), icônes dans [`src/shared/ui/icons.tsx`](../src/shared/ui/icons.tsx).
 
 ## Principes
 
@@ -63,7 +63,7 @@ Manrope (Google Fonts, `--font-manrope`), une seule famille. Chiffres tabulaires
 - Contrôles : 40 px de haut (`h-10`), 48 px en version large, 32 px en compact ; chips 32 px ; cibles tactiles ≥ 44 px (les cases « attrapé » sont enveloppées dans un bouton 44 px).
 - Focus : anneau encre 2 px décalé (`:focus-visible` global) ; champs : bordure encre + halo doux (`field-focus`).
 
-## Composants (`src/components/ui.ts`)
+## Composants (`src/shared/ui/ui.ts`)
 
 | Export | Rôle |
 | --- | --- |
@@ -97,7 +97,7 @@ L'accueil (et l'en-tête, partagé) porte la nouvelle direction artistique, vali
 
 En haut, deux cartes (`2fr · 1fr` dès `lg`) : **Ta partie en cours**, à la teinte du jeu — la mascotte (172 px, 96 sur mobile) dans l'écran du Pokédex (`PokedexScreen` : cadre Surface 2 au coin bas gauche arrondi de 44 px, deux voyants rouges au-dessus, n° national de la mascotte en afficheur dans l'écran — sous le titre sur mobile —, bouton rond et haut-parleur dessous dès `sm`), légende précédée d'un voyant `game`, nom du jeu en Rubik 44 px (25 sur mobile), `Génération IX · Paldea`, « Continuer » `gameButton` et « Changer de jeu » `pillButton` → `#jeux` (pleine largeur, empilés sur mobile) ; et **Pokédex National** (cinq sprites ronds qui se chevauchent, titre Rubik, plage `N° 0001 → 1025` en afficheur, pilule « Ouvrir » ; ligne compacte avec chevron sous `lg`). À la première visite, la carte du jeu laisse la place à un titre display « Quel jeu as-tu dans les mains ? » ; un squelette Surface 2 la réserve tant que le jeu mémorisé n'est pas relu. Le jeu en cours vit dans le store `useGameStore` (`src/store/`), mémorisé dans `localStorage`, posé par la page `/jeu/[slug]`.
 
-Dessous, **la frise des générations**, à la teinte du jeu en cours : une pastille ronde par génération (56 px, 48 sur mobile ; chiffre romain en Rubik, bordure `line-strong` sur Surface ; la génération choisie en coque pleine avec un relief `shell-deep` en bas) reliées par un trait `line` de 2 px, la région en gras dessous et, sous la génération du jeu en cours, une pastille `game` « En cours » (un simple point sur mobile). Sur mobile la frise défile horizontalement et garde l'étape choisie centrée. Elle s'ouvre sur la génération du jeu en cours, à défaut la plus récente. Le panneau de l'étape : grand chiffre romain Rubik `line-strong` (96 px, 56 sur mobile), région, `Génération IX · 3 jeux`, flèches précédent/suivant rondes de 44 px ; puis les jeux en cartes affiche (grille `auto-fill` 168 px, 2 colonnes sur mobile, coins 20 px) : mascotte de la jaquette dans un écran carré à la teinte de **son** jeu, dans la forme propre au jeu (Kyurem Noir pour Noir 2, Primo-Groudon pour Rubis Oméga — liste curée dans `src/lib/data/game-catalog.ts`), nom en gras ; le jeu en cours a une bordure `game` de 2 px et la mention « En cours » en `game-text` précédée d'un point.
+Dessous, **la frise des générations**, à la teinte du jeu en cours : une pastille ronde par génération (56 px, 48 sur mobile ; chiffre romain en Rubik, bordure `line-strong` sur Surface ; la génération choisie en coque pleine avec un relief `shell-deep` en bas) reliées par un trait `line` de 2 px, la région en gras dessous et, sous la génération du jeu en cours, une pastille `game` « En cours » (un simple point sur mobile). Sur mobile la frise défile horizontalement et garde l'étape choisie centrée. Elle s'ouvre sur la génération du jeu en cours, à défaut la plus récente. Le panneau de l'étape : grand chiffre romain Rubik `line-strong` (96 px, 56 sur mobile), région, `Génération IX · 3 jeux`, flèches précédent/suivant rondes de 44 px ; puis les jeux en cartes affiche (grille `auto-fill` 168 px, 2 colonnes sur mobile, coins 20 px) : mascotte de la jaquette dans un écran carré à la teinte de **son** jeu, dans la forme propre au jeu (Kyurem Noir pour Noir 2, Primo-Groudon pour Rubis Oméga — liste curée dans `src/features/games/data/game-catalog.ts`), nom en gras ; le jeu en cours a une bordure `game` de 2 px et la mention « En cours » en `game-text` précédée d'un point.
 
 ### Résumé d'un jeu (`/jeu/[slug]`) — DA « Pokédex »
 

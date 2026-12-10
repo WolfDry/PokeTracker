@@ -2,11 +2,11 @@ import "server-only";
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { ChecklistEntry, RouteLocation } from "@/components/living-dex-shared";
-import { chip } from "@/components/ui";
-import { getVersionLocations, getVersionSpeciesLocations, type SpeciesLocation } from "@/lib/data/encounters";
-import { getVersionBySlug } from "@/lib/data/games";
-import { getPokedexBySlug } from "@/lib/data/pokedex";
+import type { ChecklistEntry, RouteLocation } from "@/features/living-dex/lib/shared";
+import { chip } from "@/shared/ui/ui";
+import { getVersionLocations, getVersionSpeciesLocations, type SpeciesLocation } from "@/features/living-dex/data/encounters";
+import { getVersionBySlug } from "@/features/games/data/games";
+import { getPokedexBySlug } from "@/features/pokedex/data/pokedex";
 
 // Commun au living dex et au shiny dex d'un jeu : le Pokédex choisi (`?dex=`) et où trouver chaque Pokémon.
 

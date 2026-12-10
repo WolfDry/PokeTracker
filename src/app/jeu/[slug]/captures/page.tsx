@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import type { ChecklistEntry, RouteTeam } from "@/components/living-dex-shared";
-import { LivingDex } from "@/components/living-dex";
-import { PageSkeleton } from "@/components/page-skeleton";
-import { getCapturedForms, getCapturedSpeciesIds, getNationalCaptures, getNationalFormCaptures } from "@/lib/data/captures";
-import { getBaseForms, getCapturableForms, getVersionFormScopes } from "@/lib/data/forms";
-import { getGame } from "@/lib/data/games";
-import { getPokedexBySlug, getTeamLineages } from "@/lib/data/pokedex";
-import { getStarterChoices } from "@/lib/data/starters";
-import { type BaseForm, type CapturableForm, formsInGame, isFormInGame } from "@/lib/forms";
-import { getTeams } from "@/lib/data/teams";
-import { requireUser } from "@/lib/session";
-import { teamPokemonIds } from "@/lib/team";
+import type { ChecklistEntry, RouteTeam } from "@/features/living-dex/lib/shared";
+import { LivingDex } from "@/features/living-dex/components/living-dex";
+import { PageSkeleton } from "@/shared/ui/page-skeleton";
+import { getCapturedForms, getCapturedSpeciesIds, getNationalCaptures, getNationalFormCaptures } from "@/features/living-dex/data/captures";
+import { getBaseForms, getCapturableForms, getVersionFormScopes } from "@/features/pokedex/data/forms";
+import { getGame } from "@/features/games/data/games";
+import { getPokedexBySlug, getTeamLineages } from "@/features/pokedex/data/pokedex";
+import { getStarterChoices } from "@/features/games/data/starters";
+import { type BaseForm, type CapturableForm, formsInGame, isFormInGame } from "@/features/pokedex/lib/forms";
+import { getTeams } from "@/features/team/data/teams";
+import { requireUser } from "@/server/session";
+import { teamPokemonIds } from "@/features/team/lib/team";
 import { DexChips, loadGameDex, loadGameRoute } from "../game-dex";
 
 export async function generateMetadata({ params }: PageProps<"/jeu/[slug]/captures">): Promise<Metadata> {

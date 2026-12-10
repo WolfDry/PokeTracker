@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { UpdateNameForm } from "@/components/auth-forms";
-import { PageHeader } from "@/components/page-header";
-import { card, secondaryButton } from "@/components/ui";
-import { signOutAction } from "@/lib/auth-actions";
-import { requireUser } from "@/lib/session";
+import { UpdateNameForm } from "@/features/auth/components/auth-forms";
+import { PageHeader } from "@/shared/ui/page-header";
+import { card, secondaryButton } from "@/shared/ui/ui";
+import { signOutAction } from "@/features/auth/actions";
+import { requireUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Mon compte" };
 
