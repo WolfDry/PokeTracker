@@ -2,7 +2,8 @@
 
 import { cacheLife, cacheTag } from "next/cache";
 import { DLC_BASE_VERSION, humanizeSlug } from "@/features/games/data/filters";
-import { type BaseForm, type CapturableForm, type GameFormScope, isCapturableForm } from "@/features/pokedex/lib/forms";
+import { formCategory, isCapturableCategory } from "@/features/pokedex/lib/form-category";
+import type { BaseForm, CapturableForm, GameFormScope } from "@/features/pokedex/lib/forms";
 import { prisma } from "@/server/db";
 
 /**
@@ -42,7 +43,8 @@ export async function getCapturableForms(): Promise<Record<number, CapturableFor
   const bySpecies: Record<number, CapturableForm[]> = {};
   for (const p of pokemons) {
     const forms: CapturableForm[] = [];
-    const pokemonOk = p.isDefault || isCapturableForm(p.slug, p.isBattleOnly);
+    const pokemonOk =
+      p.isDefault || isCapturableCategory(formCategory({ slug: p.slug, isDefault: false, isBattleOnly: p.isBattleOnly }));
     if (!p.isDefault && pokemonOk) {
       forms.push({
         key: `p${p.id}`,
@@ -57,7 +59,7 @@ export async function getCapturableForms(): Promise<Record<number, CapturableFor
     // Variantes d'une forme attrapable seulement (pas de motif sur une forme de combat).
     if (pokemonOk) {
       for (const v of p.cosmeticForms) {
-        if (!isCapturableForm(v.slug, v.isBattleOnly)) continue;
+        if (!isCapturableCategory(formCategory({ slug: v.slug, isDefault: false, isCosmetic: true, isBattleOnly: v.isBattleOnly }))) continue;
         forms.push({
           key: `f${v.id}`,
           speciesId: p.speciesId,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formsInGame, isCapturableForm, isFormInGame } from "./forms";
+import { formsInGame, isFormInGame } from "./forms";
 
 const scope = { order: 20, groupIds: [17, 18], hasMoveData: true };
 
@@ -20,14 +20,5 @@ describe("isFormInGame", () => {
   it("refuse tout sans jeu", () => {
     expect(isFormInGame({ introducedOrder: 1, groupIds: null }, undefined)).toBe(false);
     expect(formsInGame(undefined, scope)).toEqual([]);
-  });
-});
-
-describe("isCapturableForm", () => {
-  it("écarte les formes de combat et les formes non capturables", () => {
-    expect(isCapturableForm("charizard-mega-x", true)).toBe(false);
-    expect(isCapturableForm("raticate-totem-alola", false)).toBe(false);
-    expect(isCapturableForm("minior-red", false)).toBe(false);
-    expect(isCapturableForm("vivillon-icy-snow", false)).toBe(true);
   });
 });
